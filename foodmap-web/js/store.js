@@ -1,0 +1,574 @@
+/* ============================================================
+ * FoodMap 响应式状态与业务动作
+ * 约定：组件内数据访问一律走 store.*（保证响应式追踪）；
+ *       store 上的方法直接读写响应式数据，computed 属性无需 .value。
+ * ============================================================ */
+(function () {
+  'use strict';
+  var DB = window.DB;
+  var DAY = 24 * 3600 * 1000;
+
+  function blankUserState() {
+    return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], claims: {}, usedClaims: [], history: [] };
+  }
+
+  var store = Vue.reactive({
+    /* ---------- 会话 ---------- */
+    userId: null,
+
+    /* ---------- 响应式数据（引用 DB，深度代理） ---------- */
+    users: DB.USERS,
+    merchants: DB.MERCHANTS,
+    restaurants: DB.RESTAURANTS,
+    dishes: DB.DISHES,
+    reviews: DB.REVIEWS,
+    guides: DB.GUIDES,
+    promotions: DB.PROMOTIONS,
+    behaviors: DB.BEHAVIORS,
+    userState: DB.USER_STATE,
+    merchantApps: DB.MERCHANT_APPS,
+    auditLogs: DB.AUDIT_LOGS,
+    districts: DB.DISTRICTS,
+    categories: DB.CATEGORIES,
+    tags: DB.TAGS,
+    city: DB.CITY,
+
+    ui: { showLogin: false, loginMode: 'login', returnTo: null, showMerchantApply: false, toast: null },
+
+    /* ================= 会话与账号 ================= */
+    me: function () { return this.users.find(function (u) { return u.id === store.userId; }) || null; },
+    isLoggedIn: function () { return !!this.me(); },
+    isAdmin: function () { var m = this.me(); return !!m && m.role === 'admin'; },
+    isMerchant: function () { var m = this.me(); return !!m && m.role === 'merchant'; },
+
+    finishLoginNavigation: function (user) {
+      var returnTo = this.ui.returnTo;
+      this.ui.returnTo = null;
+      if (user.role === 'merchant') { window.location.hash = '#/merchant'; return; }
+      if (user.role === 'admin') { window.location.hash = '#/admin'; return; }
+      if (!returnTo) return;
+      var targetHash = '#' + returnTo;
+      if (window.location.hash === targetHash) window.dispatchEvent(new Event('hashchange'));
+      else window.location.hash = targetHash;
+    },
+
+    login: function (username, password) {
+      if (window.FoodMapApi && window.FoodMapApi.online) {
+        var self = this;
+        return window.FoodMapApi.login(username, password).then(function (data) {
+          var u = data.user, idx = self.users.findIndex(function (x) { return x.id === u.id; });
+          if (idx >= 0) self.users.splice(idx, 1, u); else self.users.push(u);
+          self.userId = u.id; self.ui.showLogin = false; self.toast('欢迎回来，' + u.nickname);
+          self.finishLoginNavigation(u);
+          return { ok: true, user: u };
+        }).catch(function (e) { return { ok: false, msg: e.message }; });
+      }
+      var u = this.users.find(function (x) { return x.username === username; });
+      if (!u || u.password !== password) return { ok: false, msg: '用户名或密码错误' };
+      if (u.status === 'disabled') return { ok: false, msg: '账号已被禁用，请联系平台' };
+      this.userId = u.id;
+      this.ui.showLogin = false;
+      this.toast('欢迎回来，' + u.nickname);
+      this.finishLoginNavigation(u);
+      return { ok: true };
+    },
+
+    register: function (payload) {
+      if (window.FoodMapApi && window.FoodMapApi.online) {
+        var self = this;
+        return window.FoodMapApi.register(payload).then(function (data) {
+          self.users.push(data.user); self.userState[data.user.id] = blankUserState(); self.userId = data.user.id;
+          self.ui.showLogin = false; self.toast('注册成功，已为你生成冷启动推荐'); self.finishLoginNavigation(data.user); return { ok: true, user: data.user };
+        }).catch(function (e) { return { ok: false, msg: e.message }; });
+      }
+      if (this.users.some(function (x) { return x.username === payload.username; })) {
+        return { ok: false, msg: '用户名已存在' };
+      }
+      var id = 'u' + (++DB._seq.user);
+      var user = {
+        id: id, username: payload.username, password: payload.password,
+        nickname: payload.nickname || payload.username, avatar: '🙂', role: 'user', status: 'active',
+        profile: {
+          cityId: 1, districts: [payload.district || 'wenhui'],
+          priceMin: payload.priceMin, priceMax: payload.priceMax,
+          cuisines: (payload.cuisines || []).slice(), tastes: (payload.tastes || []).slice(),
+          avoids: (payload.avoids || []).slice()
+        }
+      };
+      this.users.push(user);
+      this.userState[id] = blankUserState();
+      this.userId = id;
+      this.ui.showLogin = false;
+      this.toast('注册成功，已为你生成冷启动推荐');
+      this.finishLoginNavigation(user);
+      return { ok: true, user: user };
+    },
+
+    logout: function () {
+      if (window.FoodMapApi) window.FoodMapApi.logout();
+      this.userId = null;
+      this.toast('已退出登录');
+      if (window.location.hash.indexOf('#/merchant') === 0 || window.location.hash.indexOf('#/admin') === 0 || window.location.hash === '#/profile') {
+        window.location.hash = '#/';
+      }
+    },
+
+    requireLogin: function () {
+      if (this.isLoggedIn()) return true;
+      this.ui.loginMode = 'login';
+      this.ui.showLogin = true;
+      return false;
+    },
+
+    toast: function (msg) {
+      var ui = this.ui;
+      ui.toast = msg;
+      clearTimeout(ui._toastTimer);
+      ui._toastTimer = setTimeout(function () { ui.toast = null; }, 2200);
+    },
+
+    /* ================= 当前用户状态 ================= */
+    ud: function () {
+      var m = this.me();
+      if (!m) return null;
+      if (!this.userState[m.id]) this.userState[m.id] = blankUserState();
+      return this.userState[m.id];
+    },
+    isFav: function (type, id) {
+      var ud = this.ud();
+      return !!(ud && ud.favorites[type] && ud.favorites[type].indexOf(id) >= 0);
+    },
+    isLiked: function (type, id) {
+      var ud = this.ud();
+      return !!(ud && ud.likes[type] && ud.likes[type].indexOf(id) >= 0);
+    },
+    isDisliked: function (type, id) {
+      var ud = this.ud();
+      return !!(ud && ud.dislikes.some(function (d) { return d.type === type && d.id === id; }));
+    },
+    hasCheckedIn: function (rid) {
+      var ud = this.ud();
+      return !!(ud && ud.checkins.indexOf(rid) >= 0);
+    },
+    claimCount: function (pid) {
+      var ud = this.ud();
+      return ud ? (ud.claims[pid] || 0) : 0;
+    },
+
+    /* ================= 行为记录（§7.2） ================= */
+    recordBehavior: function (itemType, itemId, action, rating) {
+      var m = this.me();
+      if (!m) return;
+      this.behaviors.push({ userId: m.id, itemType: itemType, itemId: itemId, action: action, rating: rating || null, at: Date.now() });
+      if (window.FoodMapApi) window.FoodMapApi.send('/behaviors', 'POST', { itemType: itemType, itemId: itemId, action: action, rating: rating || null });
+    },
+    recordView: function (itemType, itemId, title) {
+      var m = this.me();
+      this.recordBehavior(itemType, itemId, 'view');
+      if (m) {
+        var ud = this.ud();
+        ud.history.unshift({ type: itemType, id: itemId, title: title, at: Date.now() });
+        if (ud.history.length > 50) ud.history.pop();
+      }
+    },
+
+    /* ================= 互动动作（幂等） ================= */
+    toggleFavorite: function (type, id) {
+      if (!this.requireLogin()) return false;
+      var ud = this.ud();
+      var arr = ud.favorites[type];
+      var idx = arr.indexOf(id);
+      if (idx >= 0) {
+        arr.splice(idx, 1);
+        if (window.FoodMapApi) window.FoodMapApi.send('/favorites', 'DELETE', { type: type, id: id });
+        this.toast('已取消收藏');
+        return false;
+      }
+      arr.push(id);
+      if (window.FoodMapApi) window.FoodMapApi.send('/favorites', 'POST', { type: type, id: id });
+      this.recordBehavior(type, id, 'favorite');
+      this.toast('已收藏');
+      return true;
+    },
+
+    toggleLikeReview: function (reviewId) {
+      if (!this.requireLogin()) return false;
+      var ud = this.ud();
+      var rv = this.reviews.find(function (r) { return r.id === reviewId; });
+      if (!rv) return false;
+      var arr = ud.likes.review;
+      var idx = arr.indexOf(reviewId);
+      if (idx >= 0) {
+        arr.splice(idx, 1);
+        rv.likeCount = Math.max(0, rv.likeCount - 1);
+        if (window.FoodMapApi) window.FoodMapApi.send('/reviews/' + reviewId + '/likes', 'DELETE');
+        return false;
+      }
+      arr.push(reviewId);
+      rv.likeCount++;
+      if (window.FoodMapApi) window.FoodMapApi.send('/reviews/' + reviewId + '/likes', 'POST');
+      this.recordBehavior('review', reviewId, 'like');
+      return true;
+    },
+
+    toggleLikeGuide: function (guideId) {
+      if (!this.requireLogin()) return false;
+      var ud = this.ud();
+      var g = this.guides.find(function (x) { return x.id === guideId; });
+      if (!g) return false;
+      var arr = ud.likes.guide;
+      var idx = arr.indexOf(guideId);
+      if (idx >= 0) {
+        arr.splice(idx, 1);
+        g.likeCount = Math.max(0, g.likeCount - 1);
+        if (window.FoodMapApi) window.FoodMapApi.send('/guides/' + guideId + '/likes', 'DELETE');
+        return false;
+      }
+      arr.push(guideId);
+      g.likeCount++;
+      if (window.FoodMapApi) window.FoodMapApi.send('/guides/' + guideId + '/likes', 'POST');
+      this.recordBehavior('guide', guideId, 'like');
+      return true;
+    },
+
+    /* 不感兴趣（FR-A06）：即时隐藏 + 负反馈 */
+    dislike: function (type, id) {
+      if (!this.requireLogin()) return false;
+      var ud = this.ud();
+      if (this.isDisliked(type, id)) return true;
+      ud.dislikes.push({ type: type, id: id, at: Date.now() });
+      // 同步移除收藏状态
+      ['restaurant', 'dish'].forEach(function (t) {
+        var arr = ud.favorites[t];
+        var i = arr.indexOf(id);
+        if (i >= 0) arr.splice(i, 1);
+      });
+      this.recordBehavior(type, id, 'dislike');
+      if (window.FoodMapApi) window.FoodMapApi.send('/recommendations/' + type + '/' + id + '/feedback', 'POST', { action: 'dislike' });
+      this.toast('已减少此类推荐');
+      return true;
+    },
+
+    checkin: function (rid) {
+      if (!this.requireLogin()) return false;
+      var ud = this.ud();
+      if (ud.checkins.indexOf(rid) >= 0) { this.toast('已打卡过该餐厅'); return false; }
+      ud.checkins.push(rid);
+      if (window.FoodMapApi) window.FoodMapApi.send('/restaurants/' + rid + '/checkins', 'POST');
+      this.recordBehavior('restaurant', rid, 'checkin');
+      this.toast('打卡成功');
+      return true;
+    },
+
+    /* ================= 优惠（§5.4） ================= */
+    promoStatus: function (p) {
+      var now = Date.now();
+      if (p.status === 'off') return '已下架';
+      if (p.startAt > now) return '未开始';
+      if (p.endAt < now) return '已过期';
+      if (p.stock - p.claimed <= 0) return '已领完';
+      return '进行中';
+    },
+    canClaim: function (p) {
+      if (this.promoStatus(p) !== '进行中') return { ok: false, msg: this.promoStatus(p) };
+      if (this.claimCount(p.id) >= (p.perUserLimit || 1)) return { ok: false, msg: '已达限领次数' };
+      return { ok: true };
+    },
+    claimPromotion: function (pid) {
+      if (!this.requireLogin()) return false;
+      var p = this.promotions.find(function (x) { return x.id === pid; });
+      if (!p) return false;
+      var chk = this.canClaim(p);
+      if (!chk.ok) { this.toast('领取失败：' + chk.msg); return false; }
+      p.claimed++; // 库存扣减（Mock 单线程天然幂等）
+      var ud = this.ud();
+      ud.claims[pid] = (ud.claims[pid] || 0) + 1;
+      if (window.FoodMapApi) window.FoodMapApi.send('/promotions/' + pid + '/claim', 'POST');
+      this.recordBehavior('promotion', pid, 'claim');
+      this.recordBehavior('restaurant', p.restaurantId, 'claim');
+      this.toast('领取成功');
+      return true;
+    },
+    myCoupons: function () {
+      var ud = this.ud();
+      if (!ud) return [];
+      var self = this;
+      return Object.keys(ud.claims).map(function (pid) {
+        var p = self.promotions.find(function (x) { return x.id === pid; });
+        if (!p) return null;
+        var used = (ud.usedClaims || []).indexOf(pid) >= 0;
+        var st = used ? '已使用' : (p.endAt < Date.now() ? '已过期' : '未使用');
+        return { promo: p, count: ud.claims[pid], status: st };
+      }).filter(Boolean);
+    },
+
+    /* ================= 查询辅助 ================= */
+    restaurantById: function (id) { return this.restaurants.find(function (r) { return r.id === id; }); },
+    dishById: function (id) { return this.dishes.find(function (d) { return d.id === id; }); },
+    guideById: function (id) { return this.guides.find(function (g) { return g.id === id; }); },
+    userById: function (id) { return this.users.find(function (u) { return u.id === id; }); },
+    categoryById: function (id) { return this.categories.find(function (c) { return c.id === id; }); },
+    categoryName: function (id) { var c = this.categoryById(id); return c ? c.name : id; },
+    categoryEmoji: function (id) { var c = this.categoryById(id); return c ? c.emoji : '🍽️'; },
+    districtName: function (id) {
+      var d = this.districts.find(function (x) { return x.id === id; });
+      return d ? d.name : id;
+    },
+    dishesOf: function (rid) {
+      return this.dishes.filter(function (d) { return d.restaurantId === rid && d.status === 'on'; });
+    },
+    approvedReviewsOf: function (rid) {
+      return this.reviews.filter(function (r) { return r.restaurantId === rid && r.auditStatus === 'approved'; });
+    },
+    approvedReviewsOfDish: function (did) {
+      return this.reviews.filter(function (r) { return r.dishId === did && r.auditStatus === 'approved'; });
+    },
+    approvedGuidesOf: function (rid) {
+      return this.guides.filter(function (g) { return g.auditStatus === 'approved' && g.restaurantIds.indexOf(rid) >= 0; });
+    },
+    promosOf: function (rid) {
+      return this.promotions.filter(function (p) { return p.restaurantId === rid && p.status === 'on'; });
+    },
+    openRestaurants: function () {
+      return this.restaurants.filter(function (r) { return r.status === 'open'; });
+    },
+
+    /* 贝叶斯加权评分：基准分先验 + 审核通过点评（§9.1 聚合约束） */
+    ratingOf: function (rid) {
+      var r = this.restaurantById(rid);
+      if (!r) return 0;
+      var rvs = this.approvedReviewsOf(rid);
+      var PRIOR_W = 8;
+      if (r.baseRating == null && rvs.length === 0) return null;
+      var sum = (r.baseRating || 0) * PRIOR_W;
+      var n = r.baseRating != null ? PRIOR_W : 0;
+      rvs.forEach(function (rv) { sum += rv.rating; n++; });
+      return Math.round((sum / n) * 10) / 10;
+    },
+    reviewCountOf: function (rid) { return this.approvedReviewsOf(rid).length; },
+
+    /* 距离（Haversine，§7.5） */
+    userCoord: function () {
+      var m = this.me();
+      var did = (m && m.profile && m.profile.districts[0]) || 'wenhui';
+      var d = this.districts.find(function (x) { return x.id === did; }) || this.districts[0];
+      return { lng: d.lng, lat: d.lat, name: d.name };
+    },
+    haversine: function (lng1, lat1, lng2, lat2) {
+      var rad = Math.PI / 180;
+      var R = 6371000;
+      var dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return 2 * R * Math.asin(Math.sqrt(a));
+    },
+    distanceOf: function (rid) {
+      var r = this.restaurantById(rid);
+      if (!r) return 0;
+      var c = this.userCoord();
+      return Math.round(this.haversine(c.lng, c.lat, r.lng, r.lat));
+    },
+    fmtDistance: function (m) {
+      return m < 1000 ? m + 'm' : (m / 1000).toFixed(1) + 'km';
+    },
+
+    /* ================= 发布（§5.3，默认待审核） ================= */
+    publishReview: function (payload) {
+      if (!this.requireLogin()) return null;
+      var id = 'rv' + (++DB._seq.review);
+      var rv = {
+        id: id, userId: this.me().id, restaurantId: payload.restaurantId, dishId: payload.dishId || null,
+        rating: payload.rating, content: payload.content,
+        perCapita: payload.perCapita || null, partySize: payload.partySize || null, mealTime: payload.mealTime || null,
+        images: payload.images || 0, auditStatus: 'pending', likeCount: 0, createdAt: Date.now(), reply: null
+      };
+      this.reviews.unshift(rv);
+      if (window.FoodMapApi) window.FoodMapApi.send('/reviews', 'POST', payload).then(function (saved) { if (saved) Object.assign(rv, saved); });
+      this.recordBehavior('restaurant', payload.restaurantId, 'review');
+      this.recordBehavior('restaurant', payload.restaurantId, 'rating', payload.rating);
+      if (payload.dishId) {
+        this.recordBehavior('dish', payload.dishId, 'review');
+        this.recordBehavior('dish', payload.dishId, 'rating', payload.rating);
+      }
+      this.toast('点评已提交，审核通过后公开展示');
+      return rv;
+    },
+
+    publishGuide: function (payload) {
+      if (!this.requireLogin()) return null;
+      var id = 'g' + (++DB._seq.guide);
+      var g = {
+        id: id, userId: this.me().id, title: payload.title, content: payload.content,
+        coverEmoji: payload.coverEmoji || '📝', hue: payload.hue || 200,
+        tags: (payload.tags || []).slice(), restaurantIds: (payload.restaurantIds || []).slice(),
+        viewCount: 0, likeCount: 0, auditStatus: 'pending', createdAt: Date.now()
+      };
+      this.guides.unshift(g);
+      if (window.FoodMapApi) window.FoodMapApi.send('/guides', 'POST', payload).then(function (saved) { if (saved) Object.assign(g, saved); });
+      this.toast('攻略已提交，审核通过后公开展示');
+      return g;
+    },
+
+    /* 商家回复点评（FR-C03） */
+    replyReview: function (reviewId, content) {
+      var m = this.me();
+      if (!m || m.role !== 'merchant') return { ok: false, msg: '仅商家可回复' };
+      var rv = this.reviews.find(function (r) { return r.id === reviewId; });
+      if (!rv) return { ok: false, msg: '点评不存在' };
+      var rest = this.restaurantById(rv.restaurantId);
+      if (!rest || rest.merchantId !== m.merchantId) return { ok: false, msg: '不能回复其他商家的点评' };
+      rv.reply = { merchantId: m.merchantId, content: content, at: Date.now() };
+      if (window.FoodMapApi) window.FoodMapApi.send('/merchant/reviews/' + reviewId + '/replies', 'POST', { content: content });
+      this.toast('回复成功');
+      return { ok: true };
+    },
+
+    /* ================= 商家入驻（FR-B07） ================= */
+    submitMerchantApp: function (payload) {
+      if (!this.requireLogin()) return null;
+      var m = this.me();
+      if (m.role === 'merchant') { this.toast('你已是商家'); return null; }
+      var id = 'ma' + (++DB._seq.merchantApp);
+      var app = {
+        id: id, userId: m.id, name: payload.name, phone: payload.phone,
+        category: payload.category, license: payload.license,
+        status: 'pending', createdAt: Date.now()
+      };
+      this.merchantApps.push(app);
+      if (window.FoodMapApi) window.FoodMapApi.send('/merchant-applications', 'POST', payload).then(function (saved) { if (saved) Object.assign(app, saved); });
+      this.toast('入驻申请已提交，等待平台审核');
+      return app;
+    },
+
+    /* ================= 审核（FR-B04） ================= */
+    pendingAudits: function () {
+      var list = [];
+      var self = this;
+      this.reviews.filter(function (r) { return r.auditStatus === 'pending'; }).forEach(function (r) {
+        list.push({ type: 'review', typeName: '点评', id: r.id, title: '点评 · ' + (self.restaurantById(r.restaurantId) || {}).name, summary: r.content.slice(0, 60), ref: r });
+      });
+      this.guides.filter(function (g) { return g.auditStatus === 'pending'; }).forEach(function (g) {
+        list.push({ type: 'guide', typeName: '攻略', id: g.id, title: '攻略 · ' + g.title, summary: g.content.slice(0, 60), ref: g });
+      });
+      this.restaurants.filter(function (r) { return r.status === 'pending'; }).forEach(function (r) {
+        list.push({ type: 'restaurant', typeName: '餐厅', id: r.id, title: '餐厅 · ' + r.name, summary: r.address, ref: r });
+      });
+      this.dishes.filter(function (d) { return d.status === 'pending'; }).forEach(function (d) {
+        list.push({ type: 'dish', typeName: '菜品', id: d.id, title: '菜品 · ' + d.name, summary: (self.restaurantById(d.restaurantId) || {}).name, ref: d });
+      });
+      this.promotions.filter(function (p) { return p.status === 'pending'; }).forEach(function (p) {
+        list.push({ type: 'promotion', typeName: '优惠', id: p.id, title: '优惠 · ' + p.title, summary: (self.restaurantById(p.restaurantId) || {}).name, ref: p });
+      });
+      this.merchantApps.filter(function (a) { return a.status === 'pending'; }).forEach(function (a) {
+        list.push({ type: 'merchant', typeName: '商家入驻', id: a.id, title: '商家入驻 · ' + a.name, summary: a.phone + ' / ' + self.categoryName(a.category), ref: a });
+      });
+      return list;
+    },
+
+    audit: function (type, id, approve, reason) {
+      if (!this.isAdmin()) return { ok: false, msg: '无权限' };
+      var ok = true, msg = '';
+      var self = this;
+      function log(result) {
+        self.auditLogs.unshift({ targetType: type, targetId: id, auditorId: self.me().id, result: result, reason: reason || '', at: Date.now() });
+      }
+      if (type === 'review' || type === 'guide') {
+        var coll = type === 'review' ? this.reviews : this.guides;
+        var item = coll.find(function (x) { return x.id === id; });
+        if (!item) return { ok: false, msg: '对象不存在' };
+        item.auditStatus = approve ? 'approved' : 'rejected';
+      } else if (type === 'restaurant') {
+        var r = this.restaurantById(id);
+        if (!r) return { ok: false, msg: '对象不存在' };
+        r.status = approve ? 'open' : 'rejected';
+      } else if (type === 'dish') {
+        var d = this.dishById(id);
+        if (!d) return { ok: false, msg: '对象不存在' };
+        d.status = approve ? 'on' : 'rejected';
+      } else if (type === 'promotion') {
+        var p = this.promotions.find(function (x) { return x.id === id; });
+        if (!p) return { ok: false, msg: '对象不存在' };
+        p.status = approve ? 'on' : 'rejected';
+      } else if (type === 'merchant') {
+        var app = this.merchantApps.find(function (x) { return x.id === id; });
+        if (!app) return { ok: false, msg: '对象不存在' };
+        app.status = approve ? 'approved' : 'rejected';
+        if (approve) {
+          var user = this.userById(app.userId);
+          var mkId = 'mk' + (++DB._seq.merchant);
+          this.merchants.push({ id: mkId, userId: app.userId, name: app.name, auditStatus: 'approved' });
+          user.role = 'merchant';
+          user.merchantId = mkId;
+        }
+      } else {
+        ok = false; msg = '未知审核类型';
+      }
+      if (ok) {
+        log(approve ? 'approved' : 'rejected');
+        this.toast(approve ? '已通过' : '已拒绝');
+        if (window.FoodMapApi) window.FoodMapApi.send('/admin/audits/' + type + '/' + id, 'POST', { approve: approve, reason: reason || '' });
+      }
+      return { ok: ok, msg: msg };
+    },
+
+    /* 管理员下架已通过内容（FR-C02） */
+    takeDownReview: function (reviewId) {
+      if (!this.isAdmin()) return false;
+      var rv = this.reviews.find(function (r) { return r.id === reviewId; });
+      if (!rv) return false;
+      rv.auditStatus = 'offline';
+      this.auditLogs.unshift({ targetType: 'review', targetId: reviewId, auditorId: this.me().id, result: 'offline', reason: '违规下架', at: Date.now() });
+      this.toast('已下架该点评');
+      if (window.FoodMapApi) window.FoodMapApi.send('/admin/audits/review/' + reviewId, 'POST', { approve: false, reason: '违规下架' });
+      return true;
+    },
+
+    /* ================= 搜索（FR-R06） ================= */
+    search: function (q) {
+      var kw = (q || '').trim().toLowerCase();
+      if (!kw) return { restaurants: [], dishes: [], guides: [] };
+      var self = this;
+      function hit() {
+        var fields = Array.prototype.slice.call(arguments);
+        return fields.some(function (f) { return f && String(f).toLowerCase().indexOf(kw) >= 0; });
+      }
+      var restaurants = this.openRestaurants().filter(function (r) {
+        return hit(r.name, self.categoryName(r.category), r.tags.join(' '), r.address, self.districtName(r.district));
+      });
+      var dishes = this.dishes.filter(function (d) {
+        if (d.status !== 'on') return false;
+        var rest = self.restaurantById(d.restaurantId);
+        if (!rest || rest.status !== 'open') return false;
+        return hit(d.name, d.tags.join(' '), d.desc, rest.name);
+      });
+      var guides = this.guides.filter(function (g) {
+        return g.auditStatus === 'approved' && hit(g.title, g.content, g.tags.join(' '));
+      });
+      return { restaurants: restaurants, dishes: dishes, guides: guides };
+    },
+
+    /* 热门榜（降级/游客用） */
+    hotRestaurants: function (n) {
+      var self = this;
+      return this.openRestaurants()
+        .map(function (r) { return { r: r, hot: (self.ratingOf(r.id) || 0) * Math.log(2 + self.reviewCountOf(r.id)) + (r.featured ? 1.5 : 0) }; })
+        .sort(function (a, b) { return b.hot - a.hot; })
+        .slice(0, n || 10)
+        .map(function (x) { return x.r; });
+    },
+    hotDishes: function (n) {
+      var self = this;
+      return this.dishes.filter(function (d) {
+        var rest = self.restaurantById(d.restaurantId);
+        return d.status === 'on' && rest && rest.status === 'open';
+      }).sort(function (a, b) { return b.recommend - a.recommend; }).slice(0, n || 10);
+    },
+    hotGuides: function (n) {
+      return this.guides.filter(function (g) { return g.auditStatus === 'approved'; })
+        .sort(function (a, b) { return (b.likeCount * 3 + b.viewCount) - (a.likeCount * 3 + a.viewCount); })
+        .slice(0, n || 10);
+    }
+  });
+
+  window.store = store;
+})();

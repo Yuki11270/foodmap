@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:foodmap-test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+foodmap:
+  jwt-secret: foodmap-test-secret-must-be-long-enough
+  access-token-seconds: 7200

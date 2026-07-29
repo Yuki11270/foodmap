@@ -1,0 +1,8 @@
+foodmap-server/target/
+foodmap-data/
+foodmap-server-build-tmp/
+.docx-work/
+~$*
+*.log
+.DS_Store
+Thumbs.db
