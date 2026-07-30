@@ -43,13 +43,15 @@
         var ids = this.rests.map(function (r) { return r.id; });
         return window.store.dishes.filter(function (d) { return ids.indexOf(d.restaurantId) >= 0; }).length;
       },
-      promoCount: function () {
-        var ids = this.rests.map(function (r) { return r.id; });
-        return window.store.promotions.filter(function (p) { return ids.indexOf(p.restaurantId) >= 0; }).length;
-      },
-      reviewCount: function () {
+      publicReviewCount: function () {
         var ids = this.rests.map(function (r) { return r.id; });
         return window.store.reviews.filter(function (rv) { return ids.indexOf(rv.restaurantId) >= 0 && rv.auditStatus === 'approved'; }).length;
+      },
+      checkinCount: function () {
+        var ids = this.rests.map(function (r) { return r.id; });
+        return Object.keys(window.store.userState || {}).reduce(function (sum, uid) {
+          return sum + ((window.store.userState[uid].checkins || []).filter(function (id) { return ids.indexOf(id) >= 0; }).length);
+        }, 0);
       }
     },
     template:
@@ -58,8 +60,8 @@
       '  <div class="stat-grid">' +
       '    <div class="stat-card"><div class="num">{{ rests.length }}</div><div class="lbl">旗下餐厅</div></div>' +
       '    <div class="stat-card"><div class="num">{{ dishCount }}</div><div class="lbl">在售菜品</div></div>' +
-      '    <div class="stat-card"><div class="num">{{ promoCount }}</div><div class="lbl">优惠活动</div></div>' +
-      '    <div class="stat-card"><div class="num">{{ reviewCount }}</div><div class="lbl">累计点评</div></div>' +
+      '    <div class="stat-card"><div class="num">{{ publicReviewCount }}</div><div class="lbl">公开点评</div></div>' +
+      '    <div class="stat-card"><div class="num">{{ checkinCount }}</div><div class="lbl">累计打卡</div></div>' +
       '  </div>' +
       '  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>餐厅</th><th>品类</th><th>评分</th><th>人均</th><th>状态</th></tr></thead><tbody>' +
       '    <tr v-for="r in rests" :key="r.id"><td><a :href="\'#/restaurants/\' + r.id" style="color:var(--brand)">{{ r.name }}</a></td>' +
@@ -241,7 +243,7 @@
 
   /* ==================== 商家：优惠维护 ==================== */
   Pages.MerchantPromotions = {
-    data: function () { return { editing: null, form: {}, err: '' }; },
+    data: function () { return { editing: null, form: {}, err: '', redeemCode: '', redeemError: '', redeemResult: null }; },
     computed: {
       s: function () { return window.store; },
       rests: function () { return myRestaurants(); },
@@ -277,12 +279,14 @@
         p.status = p.status === 'off' ? 'on' : 'off';
         if (window.FoodMapApi) window.FoodMapApi.send('/merchant/promotions/' + p.id, 'PUT', p);
         window.store.toast(p.status === 'off' ? '已下架' : '已重新上架');
-      }
+      },
+      redeem: async function () { this.redeemError=''; this.redeemResult=null; var code=this.redeemCode.trim(); if(!code){this.redeemError='请输入券码';return;} var res=await window.store.redeemCoupon(code); if(!res.ok){this.redeemError=res.msg;return;} this.redeemResult=res.data; this.redeemCode=''; window.store.toast('优惠券核销成功'); }
     },
     template:
       '<admin-shell>' +
       '  <div class="page-head" style="display:flex;align-items:center"><div><h1>优惠维护</h1><p class="desc">新优惠需审核后上线；状态自动按时间与库存流转</p></div>' +
       '    <button class="btn btn-primary btn-sm" style="margin-left:auto" @click="startEdit" :disabled="!rests.length">＋ 新增优惠</button></div>' +
+      '  <div class="fr-card redeem-card"><h3>优惠券核销</h3><p class="card-meta">输入用户出示的券码，系统会校验归属、有效期和使用状态。</p><div class="redeem-form"><input class="input" v-model="redeemCode" placeholder="例如 FM-ABCD-EFGH-IJKL" @keyup.enter="redeem"><button class="btn btn-primary" @click="redeem">立即核销</button></div><div v-if="redeemError" class="field err">{{ redeemError }}</div><div v-if="redeemResult" class="redeem-result"><span class="pill green">核销成功</span><b>{{ redeemResult.promotionTitle }}</b><span>{{ redeemResult.restaurantName }}</span><span>持有人：{{ redeemResult.userId }}</span><span>{{ new Date(redeemResult.usedAt).toLocaleString(\'zh-CN\') }}</span></div></div>' +
       '  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>优惠</th><th>类型</th><th>餐厅</th><th>领取/库存</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
       '    <tr v-for="p in promos" :key="p.id"><td>{{ p.title }}</td>' +
       '    <td>{{ {FULL_REDUCTION:\'满减\',DISCOUNT:\'折扣\',VOUCHER:\'代金券\',GIFT:\'赠品\'}[p.type] }}</td>' +
@@ -364,13 +368,12 @@
       operationOverview: function () {
         var s = window.store;
         var pending = s.pendingAudits().length;
-        var activePromotions = s.promotions.filter(function (p) { return s.promoStatus(p) === '进行中'; }).length;
-        var totalClaims = s.promotions.reduce(function (sum, p) { return sum + (p.claimed || 0); }, 0);
+        var totalCheckins = Object.keys(s.userState || {}).reduce(function (sum, id) { return sum + ((s.userState[id].checkins || []).length); }, 0);
         var merchantApplications = s.merchantApps.filter(function (a) { return a.status === 'pending'; }).length;
         return [
           { name: '待审核内容', value: pending, note: pending ? '需要及时处理' : '当前已全部处理', tone: pending ? 'red' : 'green' },
-          { name: '进行中优惠', value: activePromotions, note: '当前可供用户领取', tone: 'green' },
-          { name: '优惠累计领取', value: totalClaims, note: '全部活动领取总数', tone: 'blue' },
+          { name: '累计探店打卡', value: totalCheckins, note: '用户真实到店记录', tone: 'blue' },
+          { name: '活跃用户', value: Object.keys(s.userState || {}).filter(function (id) { return (s.userState[id].checkins || []).length > 0; }).length, note: '至少完成过一次打卡', tone: 'green' },
           { name: '待处理入驻申请', value: merchantApplications, note: merchantApplications ? '等待资质审核' : '暂无待处理申请', tone: merchantApplications ? 'red' : 'green' }
         ];
       }
@@ -389,6 +392,91 @@
       '    <div class="tbl-wrap" style="border:none;box-shadow:none"><table class="tbl"><thead><tr><th>项目</th><th>当前数量</th><th>状态说明</th></tr></thead><tbody>' +
       '      <tr v-for="m in operationOverview" :key="m.name"><td>{{ m.name }}</td><td><b>{{ m.value }}</b></td><td><span class="pill" :class="m.tone">{{ m.note }}</span></td></tr>' +
       '    </tbody></table></div></div>' +
+      '</admin-shell>'
+  };
+
+  /* ==================== 管理员：公告管理 ==================== */
+  Pages.AdminAnnouncements = {
+    data: function () { return { filter: 'all', editing: null, form: {}, err: '' }; },
+    computed: {
+      s: function () { return window.store; },
+      list: function () {
+        var self = this;
+        return window.store.announcements.filter(function (a) { return self.filter === 'all' || a.status === self.filter; })
+          .slice().sort(function (a, b) { return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0); });
+      },
+      publishedCount: function () { return window.store.announcements.filter(function (a) { return a.status === 'published'; }).length; },
+      draftCount: function () { return window.store.announcements.filter(function (a) { return a.status === 'draft'; }).length; }
+    },
+    methods: {
+      startEdit: function (a) {
+        this.editing = a ? a.id : 'new';
+        this.form = a ? {
+          type: a.type, title: a.title, summary: a.summary, content: a.content, link: a.link || '',
+          pinned: !!a.pinned, expireAt: this.toLocal(a.expireAt)
+        } : { type: 'new_store', title: '', summary: '', content: '', link: '', pinned: false, expireAt: '' };
+        this.err = '';
+      },
+      toLocal: function (value) {
+        if (!value) return '';
+        var d = new Date(value - new Date(value).getTimezoneOffset() * 60000);
+        return d.toISOString().slice(0, 16);
+      },
+      formatDate: function (value) { return value ? new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '未发布'; },
+      save: function (publish) {
+        this.err = '';
+        if (!this.form.title.trim() || !this.form.summary.trim() || !this.form.content.trim()) { this.err = '请完整填写标题、摘要和正文'; return; }
+        if (this.form.link && this.form.link.indexOf('#/') !== 0) { this.err = '跳转目标需使用站内地址，例如 #/restaurants/r1'; return; }
+        var now = Date.now();
+        var payload = {
+          type: this.form.type, title: this.form.title.trim(), summary: this.form.summary.trim(), content: this.form.content.trim(),
+          link: this.form.link.trim(), pinned: !!this.form.pinned, status: publish ? 'published' : 'draft',
+          publishAt: publish ? now : null, expireAt: this.form.expireAt ? new Date(this.form.expireAt).getTime() : null, updatedAt: now
+        };
+        var self = this;
+        if (this.editing === 'new') {
+          var created = Object.assign({ id: 'a' + (++window.DB._seq.announcement), createdAt: now }, payload);
+          window.store.announcements.unshift(created);
+          if (window.FoodMapApi) window.FoodMapApi.send('/admin/announcements', 'POST', payload).then(function (saved) { if (saved) Object.assign(created, saved); });
+        } else {
+          var current = window.store.announcements.find(function (a) { return a.id === self.editing; });
+          if (current) Object.assign(current, payload);
+          if (window.FoodMapApi) window.FoodMapApi.send('/admin/announcements/' + this.editing, 'PUT', payload).then(function (saved) { if (current && saved) Object.assign(current, saved); });
+        }
+        window.store.toast(publish ? '公告已发布' : '草稿已保存');
+        this.editing = null;
+      },
+      setStatus: function (a, status) {
+        a.status = status; a.updatedAt = Date.now();
+        if (status === 'published') a.publishAt = Date.now();
+        if (window.FoodMapApi) window.FoodMapApi.send('/admin/announcements/' + a.id + '/status', 'PUT', { status: status });
+        window.store.toast(status === 'published' ? '公告已发布' : '公告已下架');
+      },
+      archive: function (a) {
+        a.status = 'archived'; a.updatedAt = Date.now();
+        if (window.FoodMapApi) window.FoodMapApi.send('/admin/announcements/' + a.id, 'DELETE');
+        window.store.toast('公告已归档');
+      }
+    },
+    template:
+      '<admin-shell>' +
+      '  <div class="page-head admin-page-head"><div><h1>公告管理</h1><p class="desc">平台统一发布新店、新品、优惠活动和服务通知</p></div><button class="btn btn-primary btn-sm" @click="startEdit(null)">新建公告</button></div>' +
+      '  <div class="stat-grid announcement-stats"><div class="stat-card"><div class="num">{{ publishedCount }}</div><div class="lbl">已发布</div></div><div class="stat-card"><div class="num">{{ draftCount }}</div><div class="lbl">草稿</div></div><div class="stat-card"><div class="num">{{ s.announcements.length }}</div><div class="lbl">全部公告</div></div></div>' +
+      '  <div class="tabs"><button :class="{on: filter === \'all\'}" @click="filter = \'all\'">全部</button><button :class="{on: filter === \'published\'}" @click="filter = \'published\'">已发布</button><button :class="{on: filter === \'draft\'}" @click="filter = \'draft\'">草稿</button><button :class="{on: filter === \'archived\'}" @click="filter = \'archived\'">已归档</button></div>' +
+      '  <div class="tbl-wrap"><table class="tbl announcement-table"><thead><tr><th>公告</th><th>类型</th><th>状态</th><th>发布时间</th><th>操作</th></tr></thead><tbody>' +
+      '    <tr v-for="a in list" :key="a.id"><td><b>{{ a.title }}</b><div class="table-sub">{{ a.summary }}</div></td><td><span class="announcement-type" :class="\'type-\' + a.type">{{ s.announcementType(a.type) }}</span></td><td><span class="pill" :class="a.status === \'published\' ? \'green\' : a.status === \'draft\' ? \'blue\' : \'gray\'">{{ {published:\'已发布\',draft:\'草稿\',archived:\'已归档\'}[a.status] }}</span></td><td>{{ formatDate(a.publishAt) }}</td>' +
+      '    <td class="table-actions"><button class="btn btn-ghost btn-sm" @click="startEdit(a)">编辑</button><button v-if="a.status !== \'published\'" class="btn btn-ghost btn-sm" @click="setStatus(a, \'published\')">发布</button><button v-if="a.status === \'published\'" class="btn btn-ghost btn-sm" @click="setStatus(a, \'archived\')">下架</button><button v-if="a.status !== \'archived\'" class="btn btn-ghost btn-sm" @click="archive(a)">归档</button></td></tr>' +
+      '  </tbody></table></div><fm-empty v-if="!list.length" text="暂无公告"></fm-empty>' +
+      '  <fm-modal v-if="editing" :wide="true" :title="editing === \'new\' ? \'新建公告\' : \'编辑公告\'" @close="editing = null">' +
+      '    <h2>{{ editing === \'new\' ? \'新建公告\' : \'编辑公告\' }}</h2><p class="modal-sub">公告面向所有用户展示，发布前请核对内容和跳转目标</p>' +
+      '    <div class="field"><label>公告类型</label><select class="select" v-model="form.type"><option value="new_store">新店开张</option><option value="new_product">商品上新</option><option value="promotion">限时优惠</option><option value="event">主题活动</option><option value="service">服务通知</option></select></div>' +
+      '    <div class="field"><label>标题 *</label><input class="input" v-model="form.title" maxlength="60" placeholder="一句话说明公告主题"></div>' +
+      '    <div class="field"><label>摘要 *</label><input class="input" v-model="form.summary" maxlength="100" placeholder="用于首页公告列表"></div>' +
+      '    <div class="field"><label>正文 *</label><textarea class="textarea" v-model="form.content" maxlength="1000" placeholder="填写公告详细内容"></textarea></div>' +
+      '    <div class="field"><label>站内跳转</label><input class="input" v-model="form.link" placeholder="#/restaurants/r1"></div>' +
+      '    <div class="form-grid"><div class="field"><label>到期时间</label><input class="input" type="datetime-local" v-model="form.expireAt"></div><label class="check-field"><input type="checkbox" v-model="form.pinned"> 在公告中心置顶</label></div>' +
+      '    <div v-if="err" class="field err">{{ err }}</div><div class="modal-actions"><button class="btn btn-primary btn-sm" @click="save(true)">立即发布</button><button class="btn btn-ghost btn-sm" @click="save(false)">保存草稿</button><button class="btn btn-ghost btn-sm" @click="editing = null">取消</button></div>' +
+      '  </fm-modal>' +
       '</admin-shell>'
   };
 

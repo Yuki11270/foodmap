@@ -17,4 +17,8 @@ public class AdminController {
     @PutMapping("/users/{id}/status") ApiResponse<?> userStatus(@PathVariable String id,@RequestBody ObjectNode b){d.userStatus(id,b.path("status").asText());return ApiResponse.ok(true);}
     @PostMapping("/tags") ApiResponse<?> addTag(@RequestBody ObjectNode b){d.tags(b.path("type").asText(),b.path("value").asText(),true);return ApiResponse.ok(true);}
     @DeleteMapping("/tags") ApiResponse<?> delTag(@RequestBody ObjectNode b){d.tags(b.path("type").asText(),b.path("value").asText(),false);return ApiResponse.ok(true);}
+    @PostMapping("/announcements") ApiResponse<?> addAnnouncement(@RequestBody ObjectNode b){return ApiResponse.ok(d.saveAnnouncement(null,b));}
+    @PutMapping("/announcements/{id}") ApiResponse<?> editAnnouncement(@PathVariable String id,@RequestBody ObjectNode b){return ApiResponse.ok(d.saveAnnouncement(id,b));}
+    @PutMapping("/announcements/{id}/status") ApiResponse<?> announcementStatus(@PathVariable String id,@RequestBody ObjectNode b){return ApiResponse.ok(d.announcementStatus(id,b.path("status").asText()));}
+    @DeleteMapping("/announcements/{id}") ApiResponse<?> archiveAnnouncement(@PathVariable String id){d.archiveAnnouncement(id);return ApiResponse.ok(true);}
 }

@@ -15,21 +15,21 @@
   /* 路由表：meta.role 为需要的角色 */
   var ROUTES = [
     { path: '/', comp: 'Home' },
+    { path: '/announcements', comp: 'Announcements' },
     { path: '/restaurants', comp: 'Restaurants' },
     { path: '/restaurants/:id', comp: 'RestaurantDetail' },
     { path: '/dishes/:id', comp: 'DishDetail' },
     { path: '/guides', comp: 'Guides' },
     { path: '/guides/:id', comp: 'GuideDetail' },
-    { path: '/promotions', comp: 'Promotions' },
     { path: '/publish', comp: 'Publish', meta: { login: true } },
     { path: '/profile', comp: 'Profile', meta: { login: true } },
     { path: '/search', comp: 'Search' },
     { path: '/merchant', comp: 'MerchantHome', meta: { role: 'merchant' } },
     { path: '/merchant/restaurant', comp: 'MerchantRestaurant', meta: { role: 'merchant' } },
     { path: '/merchant/dishes', comp: 'MerchantDishes', meta: { role: 'merchant' } },
-    { path: '/merchant/promotions', comp: 'MerchantPromotions', meta: { role: 'merchant' } },
     { path: '/merchant/reviews', comp: 'MerchantReviews', meta: { role: 'merchant' } },
     { path: '/admin', comp: 'AdminHome', meta: { role: 'admin' } },
+    { path: '/admin/announcements', comp: 'AdminAnnouncements', meta: { role: 'admin' } },
     { path: '/admin/audits', comp: 'AdminAudits', meta: { role: 'admin' } },
     { path: '/admin/users', comp: 'AdminUsers', meta: { role: 'admin' } },
     { path: '/admin/tags', comp: 'AdminTags', meta: { role: 'admin' } }
@@ -93,18 +93,18 @@
     { path: '/', label: '首页' },
     { path: '/restaurants', label: '找餐厅' },
     { path: '/guides', label: '攻略' },
-    { path: '/promotions', label: '优惠' },
-    { path: '/publish', label: '发布' }
+    { path: '/publish', label: '发布' },
+    { path: '/announcements', label: '公告' }
   ];
   var MERCHANT_NAV = [
     { path: '/merchant', label: '经营总览' },
     { path: '/merchant/restaurant', label: '餐厅维护' },
     { path: '/merchant/dishes', label: '菜品维护' },
-    { path: '/merchant/promotions', label: '优惠维护' },
     { path: '/merchant/reviews', label: '点评回复' }
   ];
   var ADMIN_NAV = [
     { path: '/admin', label: '数据看板' },
+    { path: '/admin/announcements', label: '公告管理' },
     { path: '/admin/audits', label: '内容审核' },
     { path: '/admin/users', label: '用户管理' },
     { path: '/admin/tags', label: '分类标签' }

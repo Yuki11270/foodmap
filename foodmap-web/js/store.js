@@ -9,7 +9,7 @@
   var DAY = 24 * 3600 * 1000;
 
   function blankUserState() {
-    return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], claims: {}, usedClaims: [], history: [] };
+    return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], claims: {}, couponCodes: {}, usedClaims: [], history: [] };
   }
 
   var store = Vue.reactive({
@@ -24,6 +24,7 @@
     reviews: DB.REVIEWS,
     guides: DB.GUIDES,
     promotions: DB.PROMOTIONS,
+    announcements: DB.ANNOUNCEMENTS,
     behaviors: DB.BEHAVIORS,
     userState: DB.USER_STATE,
     merchantApps: DB.MERCHANT_APPS,
@@ -41,15 +42,26 @@
     isAdmin: function () { var m = this.me(); return !!m && m.role === 'admin'; },
     isMerchant: function () { var m = this.me(); return !!m && m.role === 'merchant'; },
 
+    publishedAnnouncements: function () {
+      var now = Date.now();
+      return this.announcements.filter(function (a) {
+        return a.status === 'published' && (!a.publishAt || a.publishAt <= now) && (!a.expireAt || a.expireAt > now);
+      }).slice().sort(function (a, b) {
+        if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+        return (b.publishAt || b.createdAt || 0) - (a.publishAt || a.createdAt || 0);
+      });
+    },
+
+    announcementType: function (type) {
+      return ({ new_store: '新店开张', new_product: '商品上新', promotion: '限时优惠', event: '主题活动', service: '服务通知' })[type] || '平台公告';
+    },
+
     finishLoginNavigation: function (user) {
       var returnTo = this.ui.returnTo;
       this.ui.returnTo = null;
-      if (user.role === 'merchant') { window.location.hash = '#/merchant'; return; }
-      if (user.role === 'admin') { window.location.hash = '#/admin'; return; }
-      if (!returnTo) return;
-      var targetHash = '#' + returnTo;
-      if (window.location.hash === targetHash) window.dispatchEvent(new Event('hashchange'));
-      else window.location.hash = targetHash;
+      var targetHash = user.role === 'merchant' ? '#/merchant' : user.role === 'admin' ? '#/admin' : (returnTo ? '#' + returnTo : '#/');
+      if (window.location.hash !== targetHash) window.location.hash = targetHash;
+      window.dispatchEvent(new CustomEvent('foodmap:user-changed', { detail: { userId: user.id } }));
     },
 
     login: function (username, password) {
@@ -108,9 +120,28 @@
       if (window.FoodMapApi) window.FoodMapApi.logout();
       this.userId = null;
       this.toast('已退出登录');
-      if (window.location.hash.indexOf('#/merchant') === 0 || window.location.hash.indexOf('#/admin') === 0 || window.location.hash === '#/profile') {
+      var currentPath = (window.location.hash || '#/').split('?')[0];
+      if (currentPath.indexOf('#/merchant') === 0 || currentPath.indexOf('#/admin') === 0 || currentPath === '#/profile' || currentPath === '#/publish') {
         window.location.hash = '#/';
       }
+      window.dispatchEvent(new CustomEvent('foodmap:user-changed', { detail: { userId: null } }));
+    },
+
+    updateProfile: function (patch) {
+      var m = this.me();
+      if (!m) return Promise.resolve({ ok: false, msg: '请先登录' });
+      if (patch.nickname != null) m.nickname = patch.nickname;
+      if (patch.avatar != null) m.avatar = patch.avatar;
+      if (patch.profile != null) m.profile = JSON.parse(JSON.stringify(patch.profile));
+      if (!(window.FoodMapApi && window.FoodMapApi.online)) return Promise.resolve({ ok: true, user: m });
+      var self = this;
+      return window.FoodMapApi.request('/users/me/profile', { method: 'PUT', body: JSON.stringify(patch) }).then(function (saved) {
+        if (saved) {
+          var idx = self.users.findIndex(function (u) { return u.id === saved.id; });
+          if (idx >= 0) self.users.splice(idx, 1, saved); else self.users.push(saved);
+        }
+        return { ok: true, user: saved || m };
+      }).catch(function (e) { return { ok: false, msg: e.message }; });
     },
 
     requireLogin: function () {
@@ -274,16 +305,26 @@
       if (this.claimCount(p.id) >= (p.perUserLimit || 1)) return { ok: false, msg: '已达限领次数' };
       return { ok: true };
     },
-    claimPromotion: function (pid) {
+    claimPromotion: async function (pid) {
       if (!this.requireLogin()) return false;
       var p = this.promotions.find(function (x) { return x.id === pid; });
       if (!p) return false;
       var chk = this.canClaim(p);
       if (!chk.ok) { this.toast('领取失败：' + chk.msg); return false; }
-      p.claimed++; // 库存扣减（Mock 单线程天然幂等）
       var ud = this.ud();
-      ud.claims[pid] = (ud.claims[pid] || 0) + 1;
-      if (window.FoodMapApi) window.FoodMapApi.send('/promotions/' + pid + '/claim', 'POST');
+      if (!ud.couponCodes) ud.couponCodes = {};
+      if (window.FoodMapApi && window.FoodMapApi.online) {
+        try {
+          var coupon = await window.FoodMapApi.request('/promotions/' + pid + '/claim', { method: 'POST' });
+          p.claimed++;
+          ud.claims[pid] = (ud.claims[pid] || 0) + 1;
+          (ud.couponCodes[pid] || (ud.couponCodes[pid] = [])).push(coupon);
+        } catch (e) { this.toast('领取失败：' + e.message); return false; }
+      } else {
+        p.claimed++;
+        ud.claims[pid] = (ud.claims[pid] || 0) + 1;
+        (ud.couponCodes[pid] || (ud.couponCodes[pid] = [])).push({ code: 'FM-DEMO-' + Date.now().toString(36).toUpperCase(), status: 'unused', claimedAt: Date.now() });
+      }
       this.recordBehavior('promotion', pid, 'claim');
       this.recordBehavior('restaurant', p.restaurantId, 'claim');
       this.toast('领取成功');
@@ -293,13 +334,34 @@
       var ud = this.ud();
       if (!ud) return [];
       var self = this;
-      return Object.keys(ud.claims).map(function (pid) {
+      if (!ud.couponCodes) ud.couponCodes = {};
+      return Object.keys(ud.claims).reduce(function (rows, pid) {
         var p = self.promotions.find(function (x) { return x.id === pid; });
-        if (!p) return null;
-        var used = (ud.usedClaims || []).indexOf(pid) >= 0;
-        var st = used ? '已使用' : (p.endAt < Date.now() ? '已过期' : '未使用');
-        return { promo: p, count: ud.claims[pid], status: st };
-      }).filter(Boolean);
+        if (!p) return rows;
+        (ud.couponCodes[pid] || []).forEach(function (coupon) {
+          var st = coupon.status === 'used' ? '已使用' : (p.endAt < Date.now() ? '已过期' : '未使用');
+          rows.push({ promo: p, code: coupon.code, status: st, claimedAt: coupon.claimedAt, usedAt: coupon.usedAt });
+        });
+        return rows;
+      }, []);
+    },
+
+    updateReview: async function (reviewId, payload) {
+      var rv = this.reviews.find(function (x) { return x.id === reviewId; }); if (!rv) return { ok:false,msg:'点评不存在' };
+      try { var saved = window.FoodMapApi && window.FoodMapApi.online ? await window.FoodMapApi.request('/reviews/' + reviewId, { method:'PUT', body:JSON.stringify(payload) }) : Object.assign(rv,payload,{auditStatus:'pending'}); Object.assign(rv,saved); return {ok:true}; }
+      catch(e){ return {ok:false,msg:e.message}; }
+    },
+    deleteReview: async function (reviewId) {
+      try { if(window.FoodMapApi&&window.FoodMapApi.online) await window.FoodMapApi.request('/reviews/'+reviewId,{method:'DELETE'}); var i=this.reviews.findIndex(function(x){return x.id===reviewId;}); if(i>=0)this.reviews.splice(i,1); return {ok:true}; }
+      catch(e){return {ok:false,msg:e.message};}
+    },
+    changePassword: async function (currentPassword,newPassword) {
+      try { if(window.FoodMapApi&&window.FoodMapApi.online) await window.FoodMapApi.changePassword(currentPassword,newPassword); else this.me().password=newPassword; this.logout(); return {ok:true}; }
+      catch(e){return {ok:false,msg:e.message};}
+    },
+    redeemCoupon: async function (code) {
+      try { var result=await window.FoodMapApi.redeemCoupon(code); return {ok:true,data:result}; }
+      catch(e){return {ok:false,msg:e.message};}
     },
 
     /* ================= 查询辅助 ================= */

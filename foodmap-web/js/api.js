@@ -30,7 +30,7 @@
 
   function hydrate(snapshot) {
     if (!snapshot || !window.store) return;
-    var map = { USERS: 'users', MERCHANTS: 'merchants', RESTAURANTS: 'restaurants', DISHES: 'dishes', REVIEWS: 'reviews', GUIDES: 'guides', PROMOTIONS: 'promotions', BEHAVIORS: 'behaviors', MERCHANT_APPS: 'merchantApps', AUDIT_LOGS: 'auditLogs', DISTRICTS: 'districts', CATEGORIES: 'categories' };
+    var map = { USERS: 'users', MERCHANTS: 'merchants', RESTAURANTS: 'restaurants', DISHES: 'dishes', REVIEWS: 'reviews', GUIDES: 'guides', PROMOTIONS: 'promotions', ANNOUNCEMENTS: 'announcements', BEHAVIORS: 'behaviors', MERCHANT_APPS: 'merchantApps', AUDIT_LOGS: 'auditLogs', DISTRICTS: 'districts', CATEGORIES: 'categories' };
     Object.keys(map).forEach(function (key) {
       if (Array.isArray(snapshot[key])) window.store[map[key]].splice.apply(window.store[map[key]], [0, window.store[map[key]].length].concat(snapshot[key]));
     });
@@ -55,6 +55,9 @@
     login: async function (username, password) { var d = await request('/auth/login', { method: 'POST', body: JSON.stringify({ username: username, password: password }) }); saveTokens(d); return d; },
     register: async function (payload) { var d = await request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }); saveTokens(d); return d; },
     logout: function () { accessToken = refreshToken = null; localStorage.removeItem('foodmap.accessToken'); localStorage.removeItem('foodmap.refreshToken'); },
+    recommendHome: function () { return request('/recommendations/home'); },
+    changePassword: function (currentPassword, newPassword) { return request('/users/me/password', { method: 'PUT', body: JSON.stringify({ currentPassword: currentPassword, newPassword: newPassword }) }); },
+    redeemCoupon: function (code) { return request('/merchant/coupons/redeem', { method: 'POST', body: JSON.stringify({ code: code }) }); },
     send: function (path, method, data) { if (!online) return Promise.resolve(null); return request(path, { method: method || 'POST', body: data == null ? undefined : JSON.stringify(data) }).catch(function (e) { if (window.store) window.store.toast('同步失败：' + e.message); return null; }); }
   };
 })();

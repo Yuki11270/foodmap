@@ -10,16 +10,20 @@
     Vue.component = function (name, def) { window.FM_COMPONENTS[name] = def; return def; };
   }
 
-  /* ---------- 封面：确定性渐变 + emoji（离线安全，无外链图片） ---------- */
+  /* ---------- 封面：本地图片优先，渐变 + emoji 作为缺图兜底 ---------- */
   Vue.component('fm-cover', {
-    props: { hue: { type: Number, default: 200 }, emoji: { type: String, default: '🍽️' }, badge: String, small: Boolean },
+    props: { hue: { type: Number, default: 200 }, emoji: { type: String, default: '🍽️' }, image: String, alt: String, badge: String, small: Boolean },
+    data: function () { return { imageFailed: false }; },
     computed: {
       bg: function () {
         return 'linear-gradient(135deg, hsl(' + this.hue + ',72%,58%), hsl(' + ((this.hue + 40) % 360) + ',68%,46%))';
-      }
+      },
+      showImage: function () { return !!this.image && !this.imageFailed; }
     },
-    template: '<div class="cover" :class="{small: small}" :style="{background: bg}" role="img" :aria-label="emoji">' +
-      '<span v-if="badge" class="cover-badge">{{ badge }}</span>{{ emoji }}</div>'
+    template: '<div class="cover" :class="{small: small}" :style="{background: bg}" role="img" :aria-label="alt || emoji">' +
+      '<img v-if="showImage" :src="image" :alt="alt || emoji" loading="lazy" @error="imageFailed = true">' +
+      '<span v-else class="cover-emoji">{{ emoji }}</span>' +
+      '<span v-if="badge" class="cover-badge">{{ badge }}</span></div>'
   });
 
   /* ---------- 星级 ---------- */
@@ -59,7 +63,7 @@
     },
     template:
       '<a class="fr-card" :href="\'#/restaurants/\' + r.id">' +
-      '  <fm-cover :hue="r.hue" :emoji="s.categoryEmoji(r.category)" :badge="s.categoryName(r.category)"></fm-cover>' +
+      '  <fm-cover :hue="r.hue" :emoji="s.categoryEmoji(r.category)" :image="r.image" :alt="r.name" :badge="s.categoryName(r.category)"></fm-cover>' +
       '  <div class="card-body">' +
       '    <div class="card-title">{{ r.name }}</div>' +
       '    <div class="card-meta">' +
@@ -86,7 +90,7 @@
     },
     template:
       '<a class="dish-row" :href="\'#/dishes/\' + d.id">' +
-      '  <fm-cover :hue="d.hue" :emoji="s.categoryEmoji(rest ? rest.category : \'\')" small></fm-cover>' +
+      '  <fm-cover :hue="d.hue" :emoji="s.categoryEmoji(rest ? rest.category : \'\')" :image="d.image" :alt="d.name" small></fm-cover>' +
       '  <div class="grow">' +
       '    <div class="card-title" style="font-size:15px">{{ d.name }} <span v-if="d.recommend >= 90" class="pill">招牌</span></div>' +
       '    <div class="card-meta">{{ d.desc }}</div>' +
@@ -107,6 +111,7 @@
       liked: function () { return window.store.isLiked('review', this.rv.id); },
       rest: function () { return window.store.restaurantById(this.rv.restaurantId); },
       dish: function () { return this.rv.dishId ? window.store.dishById(this.rv.dishId) : null; },
+      mediaImage: function () { return (this.dish && this.dish.image) || (this.rest && this.rest.image) || ''; },
       dateText: function () { return new Date(this.rv.createdAt).toLocaleDateString('zh-CN'); }
     },
     methods: {
@@ -132,7 +137,8 @@
       '    <span v-if="rv.mealTime" class="pill gray">{{ rv.mealTime }}</span>' +
       '  </div>' +
       '  <div v-if="rv.images" class="review-imgs">' +
-      '    <span v-for="i in rv.images" :key="i" class="ph" :style="{background: \'linear-gradient(135deg, hsl(\' + ((rv.id.charCodeAt(2) * 37 + i * 30) % 360) + \',65%,60%), hsl(\' + ((rv.id.charCodeAt(2) * 37 + i * 30 + 40) % 360) + \',60%,48%))\'}">🍴</span>' +
+      '    <img v-if="mediaImage" v-for="i in rv.images" :key="i" class="ph" :src="mediaImage" :alt="dish ? dish.name : (rest ? rest.name : \'点评图片\')" loading="lazy" :style="{objectPosition: ((i * 23) % 80) + \'% center\'}">' +
+      '    <span v-else v-for="i in rv.images" :key="i" class="ph">🍴</span>' +
       '  </div>' +
       '  <div v-if="rv.reply" class="review-reply"><span class="from">商家回复：</span>{{ rv.reply.content }}</div>' +
       '  <div class="review-ops">' +
@@ -155,7 +161,7 @@
     },
     template:
       '<a class="fr-card" :href="\'#/guides/\' + g.id">' +
-      '  <fm-cover :hue="g.hue" :emoji="g.coverEmoji"></fm-cover>' +
+      '  <fm-cover :hue="g.hue" :emoji="g.coverEmoji" :image="g.coverImage" :alt="g.title"></fm-cover>' +
       '  <div class="card-body">' +
       '    <div class="card-title">{{ g.title }}</div>' +
       '    <div class="card-meta"><span>{{ author.nickname }}</span><span>👁 {{ g.viewCount }}</span><span>❤ {{ g.likeCount }}</span></div>' +

@@ -9,6 +9,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -22,7 +28,16 @@ class ApiIntegrationTest {
         JsonNode body=mapper.readTree(json);return body.path("data").path("accessToken").asText();
     }
     @Test void publicCatalogAndRecommendationsAreAvailable() throws Exception {
-        mvc.perform(get("/api/restaurants")).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(12));
+        mvc.perform(get("/api/restaurants")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(32))
+            .andExpect(jsonPath("$.data.items[0].image").value("assets/food/restaurants/r1.jpg"))
+            .andExpect(jsonPath("$.data.items[1].image").value("assets/food/restaurants/r2.jpg"));
+        for (String category : new String[]{"chuancai", "huoguo", "xiangcai", "yuecai", "riliao", "shaokao", "tianpin", "kafei", "kuaican", "xiaochi"}) {
+            mvc.perform(get("/api/restaurants").param("category", category)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(3)));
+        }
+        mvc.perform(get("/assets/food/restaurants/r1.jpg")).andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.IMAGE_JPEG));
         mvc.perform(get("/api/recommendations/restaurants")).andExpect(status().isOk()).andExpect(jsonPath("$.data.strategy").value("hot")).andExpect(jsonPath("$.data.items").isArray());
     }
     @Test void authenticationAndRbacAreEnforced() throws Exception {
@@ -40,5 +55,52 @@ class ApiIntegrationTest {
     @Test void anonymousWritesAreRejected() throws Exception {
         mvc.perform(post("/api/favorites").contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"restaurant\",\"id\":\"r1\"}"))
             .andExpect(status().isForbidden());
+    }
+    @Test void announcementsArePublicButManagedOnlyByAdmins() throws Exception {
+        mvc.perform(get("/api/announcements"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data").isArray())
+            .andExpect(jsonPath("$.data[0].status").value("published"));
+
+        String payload = "{\"type\":\"service\",\"title\":\"测试服务公告\",\"summary\":\"用于验证公告权限\",\"content\":\"这是一条集成测试公告。\",\"link\":\"#/announcements\",\"status\":\"draft\",\"pinned\":false}";
+        mvc.perform(post("/api/admin/announcements").header("Authorization", "Bearer " + login("merchant1"))
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isForbidden());
+
+        String created = mvc.perform(post("/api/admin/announcements").header("Authorization", "Bearer " + login("admin"))
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("draft"))
+            .andReturn().getResponse().getContentAsString();
+        String id = mapper.readTree(created).path("data").path("id").asText();
+
+        mvc.perform(put("/api/admin/announcements/" + id + "/status").header("Authorization", "Bearer " + login("admin"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"published\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("published"));
+    }
+    @Test void demoProfilesGetDishesMatchingTheirOwnPreferences() throws Exception {
+        Map<String, Set<String>> expectedCategories = Map.of(
+            "user1", Set.of("chuancai", "huoguo", "xiangcai"),
+            "user2", Set.of("riliao", "yuecai"),
+            "user3", Set.of("tianpin", "kafei"),
+            "user4", Set.of("kuaican", "xiaochi")
+        );
+
+        for (Map.Entry<String, Set<String>> entry : expectedCategories.entrySet()) {
+            String json = mvc.perform(get("/api/recommendations/home")
+                    .header("Authorization", "Bearer " + login(entry.getKey())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.strategy").value("personalized"))
+                .andReturn().getResponse().getContentAsString();
+            JsonNode dishes = mapper.readTree(json).path("data").path("dishes");
+            assertTrue(dishes.size() >= 2, entry.getKey() + " should receive at least two dish recommendations");
+            Set<String> reasons = new HashSet<>();
+            for (int i = 0; i < Math.min(4, dishes.size()); i++) {
+                String category = dishes.path(i).path("item").path("category").asText();
+                assertTrue(entry.getValue().contains(category),
+                    entry.getKey() + " received an unrelated dish category: " + category);
+                reasons.add(dishes.path(i).path("reason").path("text").asText());
+            }
+            assertTrue(reasons.size() >= 2, entry.getKey() + " should receive varied recommendation reasons");
+        }
     }
 }

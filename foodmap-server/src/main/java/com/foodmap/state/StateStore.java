@@ -38,6 +38,9 @@ public class StateStore {
         migrateDemoUsernames();
         migrateDemoLabels();
         migrateRestaurantLocations();
+        migrateFoodCatalog();
+        migrateAnnouncements();
+        migrateCouponCodes();
         hashSeedPasswords();
     }
 
@@ -76,6 +79,144 @@ public class StateStore {
             if (compact.contains(name) || compact.contains(shortName)) return district;
         }
         return null;
+    }
+
+    private void migrateFoodCatalog() throws Exception {
+        ObjectNode catalog;
+        try (InputStream in = new ClassPathResource("static/assets/food/catalog.json").getInputStream()) {
+            catalog = (ObjectNode) mapper.readTree(in);
+        }
+
+        Map<String, String> categoryImages = new HashMap<>();
+        catalog.with("categoryImages").fields().forEachRemaining(e -> categoryImages.put(e.getKey(), e.getValue().asText()));
+        Map<String, String> restaurantImages = imageMap(catalog.with("itemImages").with("restaurants"));
+        Map<String, String> dishImages = imageMap(catalog.with("itemImages").with("dishes"));
+        Map<String, String> guideImages = imageMap(catalog.with("itemImages").with("guides"));
+
+        for (JsonNode restaurant : array("RESTAURANTS")) {
+            if (restaurant instanceof ObjectNode r) applyItemImage(r, restaurantImages, categoryImages);
+        }
+
+        for (JsonNode entry : catalog.withArray("restaurants")) {
+            ObjectNode source = (ObjectNode) entry;
+            ObjectNode restaurant = source.deepCopy();
+            ArrayNode dishes = restaurant.withArray("dishes").deepCopy();
+            restaurant.remove("dishes");
+            restaurant.putNull("merchantId");
+            if (!restaurant.has("createdAt")) {
+                restaurant.put("createdAt", 1785000000000L - restaurant.path("id").asText().hashCode() * 1000L);
+            }
+            applyItemImage(restaurant, restaurantImages, categoryImages);
+            upsert("RESTAURANTS", restaurant);
+
+            for (JsonNode entryDish : dishes) {
+                ObjectNode dish = ((ObjectNode) entryDish).deepCopy();
+                dish.put("restaurantId", restaurant.path("id").asText());
+                dish.put("status", "on");
+                dish.put("hue", restaurant.path("hue").asInt());
+                dish.put("image", dishImages.getOrDefault(dish.path("id").asText(), restaurant.path("image").asText()));
+                upsert("DISHES", dish);
+            }
+        }
+
+        for (JsonNode dish : array("DISHES")) {
+            if (!(dish instanceof ObjectNode d)) continue;
+            findOptional("RESTAURANTS", d.path("restaurantId").asText()).ifPresent(r -> {
+                String image = dishImages.getOrDefault(d.path("id").asText(), categoryImages.get(r.path("category").asText()));
+                if (image != null) d.put("image", image);
+            });
+        }
+
+        for (JsonNode guide : array("GUIDES")) {
+            if (!(guide instanceof ObjectNode g) || g.path("restaurantIds").isEmpty()) continue;
+            String guideImage = guideImages.get(g.path("id").asText());
+            if (guideImage != null) g.put("coverImage", guideImage);
+            else findOptional("RESTAURANTS", g.path("restaurantIds").get(0).asText())
+                    .ifPresent(r -> g.put("coverImage", r.path("image").asText()));
+        }
+    }
+
+    private void migrateCouponCodes() {
+        ObjectNode states = state.with("USER_STATE");
+        states.fields().forEachRemaining(userEntry -> {
+            ObjectNode userState = (ObjectNode) userEntry.getValue();
+            ObjectNode couponCodes = userState.with("couponCodes");
+            userState.withArray("usedClaims");
+            userState.with("claims").fields().forEachRemaining(claim -> {
+                ArrayNode coupons = couponCodes.withArray(claim.getKey());
+                int expected = claim.getValue().asInt();
+                while (coupons.size() < expected) {
+                    int index = coupons.size() + 1;
+                    ObjectNode coupon = coupons.addObject();
+                    coupon.put("code", legacyCouponCode(userEntry.getKey(), claim.getKey(), index));
+                    coupon.put("status", "unused");
+                    coupon.put("claimedAt", System.currentTimeMillis());
+                }
+            });
+        });
+    }
+
+    private void migrateAnnouncements() {
+        if (state.has("ANNOUNCEMENTS")) return;
+        long now = System.currentTimeMillis();
+        ArrayNode announcements = state.putArray("ANNOUNCEMENTS");
+        addAnnouncement(announcements, "a1", "new_store", "新店开张｜江南粤味馆入驻 FoodMap",
+                "地道广府风味来到大学城，开业期间到店打卡可领取限定小食。",
+                "江南粤味馆现已正式入驻 FoodMap。主打现点现蒸的广式点心与每日慢煲老火汤，开业首周到店完成打卡，即有机会领取限定小食。",
+                "#/restaurants/r14", true, now - 12 * 3600000L, now + 20 * 86400000L);
+        addAnnouncement(announcements, "a2", "new_product", "本周上新｜蜀香老火锅推出夏日冰粉",
+                "红糖醪糟冰粉清凉上线，搭配红锅更解辣。",
+                "蜀香老火锅夏日新品红糖醪糟冰粉现已上线。手工冰粉搭配红糖、醪糟与花生碎，适合在麻辣红锅之后清爽解辣。",
+                "#/restaurants/r2", false, now - 36 * 3600000L, now + 14 * 86400000L);
+        addAnnouncement(announcements, "a3", "promotion", "限时福利｜精选餐厅优惠券正在放送",
+                "满减、折扣和到店赠礼同步开放，数量有限。",
+                "本周精选餐厅优惠券已开放领取，覆盖满减、折扣、代金券与到店赠礼。请在餐厅详情页查看活动规则和剩余数量。",
+                "#/restaurants", false, now - 3 * 86400000L, now + 10 * 86400000L);
+        addAnnouncement(announcements, "a4", "event", "城市寻味季｜完成 3 次探店打卡点亮勋章",
+                "发现城市好味道，记录你的真实到店体验。",
+                "城市寻味季正式开启。活动期间在不同餐厅完成 3 次真实探店打卡，即可点亮个人主页限定勋章。",
+                "#/restaurants", false, now - 5 * 86400000L, now + 25 * 86400000L);
+        ObjectNode draft = announcements.addObject();
+        draft.put("id", "a5").put("type", "service").put("title", "服务通知｜点评图片上传功能维护")
+                .put("summary", "维护期间文字点评和评分功能不受影响。")
+                .put("content", "点评图片上传功能计划于本周四 02:00 至 04:00 维护，期间文字点评、评分和收藏功能可正常使用。")
+                .put("link", "").put("status", "draft").put("pinned", false)
+                .putNull("publishAt").putNull("expireAt").put("createdAt", now).put("updatedAt", now);
+    }
+
+    private void addAnnouncement(ArrayNode target, String id, String type, String title, String summary,
+                                 String content, String link, boolean pinned, long publishAt, long expireAt) {
+        ObjectNode item = target.addObject();
+        item.put("id", id).put("type", type).put("title", title).put("summary", summary).put("content", content)
+                .put("link", link).put("status", "published").put("pinned", pinned)
+                .put("publishAt", publishAt).put("expireAt", expireAt).put("createdAt", publishAt).put("updatedAt", publishAt);
+    }
+
+    private String legacyCouponCode(String userId, String promotionId, int index) {
+        String raw = Integer.toUnsignedString(Objects.hash(userId, promotionId, index), 36).toUpperCase(Locale.ROOT);
+        return "FM-" + raw + "-" + index;
+    }
+
+    private Map<String, String> imageMap(ObjectNode images) {
+        Map<String, String> result = new HashMap<>();
+        images.fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asText()));
+        return result;
+    }
+
+    private void applyItemImage(ObjectNode restaurant, Map<String, String> itemImages,
+                                Map<String, String> categoryImages) {
+        String image = itemImages.getOrDefault(
+                restaurant.path("id").asText(),
+                categoryImages.get(restaurant.path("category").asText())
+        );
+        if (image != null) restaurant.put("image", image);
+    }
+
+    private void upsert(String collection, ObjectNode value) {
+        String id = value.path("id").asText();
+        Optional<ObjectNode> current = findOptional(collection, id);
+        if (current.isPresent()) current.get().setAll(value);
+        else array(collection).add(value);
     }
 
     private void hashSeedPasswords() {

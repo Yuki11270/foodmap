@@ -7,15 +7,10 @@
 
   /* ==================== 首页 ==================== */
   Pages.Home = {
-    data: function () { return { kw: '' }; },
+    data: function () { return { remoteFeed: null, userChangedHandler: null }; },
     computed: {
       s: function () { return window.store; },
-      feed: function () { return window.Rec.getHomeFeed(); },
-      promos: function () {
-        return window.store.promotions.filter(function (p) {
-          return window.store.promoStatus(p) === '进行中';
-        }).slice(0, 3);
-      },
+      feed: function () { return this.remoteFeed || window.Rec.getHomeFeed(); },
       hotRank: function () { return window.store.hotRestaurants(5); },
       valueRank: function () {
         var s = window.store;
@@ -26,26 +21,31 @@
         return window.store.openRestaurants().slice()
           .sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 5);
       },
+      announcements: function () { return window.store.publishedAnnouncements().slice(0, 3); },
       guides: function () { return window.store.hotGuides(3); }
     },
+    mounted: function () {
+      this.userChangedHandler = this.loadRecommendations.bind(this);
+      window.addEventListener('foodmap:user-changed', this.userChangedHandler);
+      this.loadRecommendations();
+    },
+    beforeUnmount: function () { window.removeEventListener('foodmap:user-changed', this.userChangedHandler); },
     methods: {
-      go: function () { if (this.kw.trim()) window.location.hash = '#/search?q=' + encodeURIComponent(this.kw.trim()); },
+      loadRecommendations: function () { var self=this; if(window.FoodMapApi&&window.FoodMapApi.online) window.FoodMapApi.recommendHome().then(function(feed){self.remoteFeed=feed;}).catch(function(){self.remoteFeed=null;}); },
       ratingOf: function (id) { return window.store.ratingOf(id); }
     },
     template:
       '<div>' +
-      '  <section class="search-hero">' +
-      '    <h1>发现附近值得吃的美食</h1>' +
-      '    <p class="slogan">{{ s.city.name }} · 个性化推荐 · 真实点评 · 优惠攻略一站搞定</p>' +
-      '    <div class="search-box">' +
-      '      <input class="input" v-model="kw" placeholder="搜索餐厅、菜品、品类或标签…" @keyup.enter="go" aria-label="搜索">' +
-      '      <button class="btn" @click="go">搜索</button>' +
-      '    </div>' +
-      '    <div class="cat-entries">' +
-      '      <a v-for="c in s.categories" :key="c.id" class="cat-entry" :href="\'#/restaurants?cat=\' + c.id"><span class="em">{{ c.emoji }}</span>{{ c.name }}</a>' +
+      '  <section v-if="announcements.length" class="section announcement-section">' +
+      '    <div class="section-title">最新公告 <a class="more" href="#/announcements">查看全部 →</a></div>' +
+      '    <div class="announcement-list">' +
+      '      <a v-for="a in announcements" :key="a.id" class="announcement-card" :href="a.link || \'#/announcements\'">' +
+      '        <span class="announcement-type" :class="\'type-\' + a.type">{{ s.announcementType(a.type) }}</span>' +
+      '        <span class="announcement-copy"><b><span v-if="a.pinned" class="pin-mark">置顶</span>{{ a.title }}</b><small>{{ a.summary }}</small></span>' +
+      '        <span class="announcement-arrow">›</span>' +
+      '      </a>' +
       '    </div>' +
       '  </section>' +
-
       '  <section class="section" v-if="feed.strategy === \'fallback\'">' +
       '    <div class="section-title">热门推荐 <span class="sub">推荐服务暂不可用，已为你降级为城市热门榜</span></div>' +
       '    <div class="card-grid"><restaurant-card v-for="r in feed.restaurants" :key="r.id" :r="r"></restaurant-card></div>' +
@@ -75,7 +75,7 @@
       '      <div class="card-grid"><restaurant-card v-for="x in feed.restaurants" :key="x.item.id" :r="x.item" :reason="x.reason"></restaurant-card></div>' +
       '    </section>' +
       '    <section class="section">' +
-      '      <div class="section-title">猜你爱吃的菜 <span class="sub">与你喜欢的菜品口味相近</span></div>' +
+      '      <div class="section-title">猜你喜欢 <span class="sub">为你精选的美食推荐</span></div>' +
       '      <div class="card-grid cols-2"><dish-row v-for="x in feed.dishes" :key="x.item.id" :d="x.item" :reason="x.reason"></dish-row></div>' +
       '    </section>' +
       '  </template>' +
@@ -96,14 +96,39 @@
       '  </section>' +
 
       '  <section class="section">' +
-      '    <div class="section-title">优惠专区 <a class="more" href="#/promotions">全部优惠 →</a></div>' +
-      '    <div class="card-grid"><coupon-ticket v-for="p in promos" :key="p.id" :p="p"></coupon-ticket></div>' +
-      '  </section>' +
-
-      '  <section class="section">' +
       '    <div class="section-title">探店攻略 <a class="more" href="#/guides">全部攻略 →</a></div>' +
       '    <div class="card-grid"><guide-card v-for="g in guides" :key="g.id" :g="g"></guide-card></div>' +
       '  </section>' +
+      '</div>'
+  };
+
+  /* ==================== 公告中心 ==================== */
+  Pages.Announcements = {
+    data: function () { return { type: '', opened: null }; },
+    computed: {
+      s: function () { return window.store; },
+      types: function () { return ['new_store', 'new_product', 'promotion', 'event', 'service']; },
+      list: function () {
+        var self = this;
+        return window.store.publishedAnnouncements().filter(function (a) { return !self.type || a.type === self.type; });
+      }
+    },
+    methods: {
+      date: function (v) { return v ? new Date(v).toLocaleDateString('zh-CN') : ''; },
+      open: function (a) { this.opened = a; }
+    },
+    template:
+      '<div class="announcement-page">' +
+      '  <div class="page-head"><h1>公告中心</h1><p class="desc">查看新品、新店、优惠活动和平台服务动态</p></div>' +
+      '  <div class="announcement-filters"><button class="chip" :class="{on: !type}" @click="type = \'\'">全部</button><button v-for="t in types" :key="t" class="chip" :class="{on: type === t}" @click="type = t">{{ s.announcementType(t) }}</button></div>' +
+      '  <div v-if="list.length" class="announcement-feed">' +
+      '    <article v-for="a in list" :key="a.id" class="announcement-entry">' +
+      '      <div class="announcement-entry-head"><span class="announcement-type" :class="\'type-\' + a.type">{{ s.announcementType(a.type) }}</span><span v-if="a.pinned" class="pin-mark">置顶</span><time>{{ date(a.publishAt) }}</time></div>' +
+      '      <h2>{{ a.title }}</h2><p>{{ a.summary }}</p>' +
+      '      <div class="announcement-entry-actions"><button class="btn btn-ghost btn-sm" @click="open(a)">查看详情</button><a v-if="a.link" class="btn btn-primary btn-sm" :href="a.link">前往查看</a></div>' +
+      '    </article>' +
+      '  </div><fm-empty v-else text="当前分类暂无公告"></fm-empty>' +
+      '  <fm-modal v-if="opened" :title="opened.title" @close="opened = null"><div class="announcement-detail"><span class="announcement-type" :class="\'type-\' + opened.type">{{ s.announcementType(opened.type) }}</span><h2>{{ opened.title }}</h2><p>{{ opened.content }}</p><div class="announcement-entry-actions"><a v-if="opened.link" class="btn btn-primary btn-sm" :href="opened.link">前往查看</a><button class="btn btn-ghost btn-sm" @click="opened = null">关闭</button></div></div></fm-modal>' +
       '</div>'
   };
 
@@ -180,7 +205,6 @@
         return window.store.approvedReviewsOf(this.id).slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
       },
       guides: function () { return window.store.approvedGuidesOf(this.id); },
-      promos: function () { return window.store.promosOf(this.id); },
       similar: function () { return window.Rec.similarRestaurants(this.id, 3); },
       faved: function () { return window.store.isFav('restaurant', this.id); },
       checkedIn: function () { return window.store.hasCheckedIn(this.id); },
@@ -195,7 +219,7 @@
     template:
       '<div v-if="r">' +
       '  <div class="detail-hero">' +
-      '    <fm-cover :hue="r.hue" :emoji="s.categoryEmoji(r.category)" :badge="s.categoryName(r.category)"></fm-cover>' +
+      '    <fm-cover :hue="r.hue" :emoji="s.categoryEmoji(r.category)" :image="r.image" :alt="r.name" :badge="s.categoryName(r.category)"></fm-cover>' +
       '    <div class="detail-info">' +
       '      <h1>{{ r.name }} <span v-if="r.status === \'closed\'" class="pill red">已停业</span></h1>' +
       '      <div class="card-meta" style="font-size:14px">' +
@@ -215,7 +239,7 @@
       '    </div>' +
       '  </div>' +
       '  <div class="tabs">' +
-      '    <button v-for="t in [{k:\'dishes\',t:\'菜品（\' + dishes.length + \'）\'},{k:\'reviews\',t:\'点评（\' + reviewCount + \'）\'},{k:\'guides\',t:\'攻略（\' + guides.length + \'）\'},{k:\'promos\',t:\'优惠（\' + promos.length + \'）\'}]" :key="t.k" :class="{on: tab === t.k}" @click="tab = t.k">{{ t.t }}</button>' +
+      '    <button v-for="t in [{k:\'dishes\',t:\'菜品（\' + dishes.length + \'）\'},{k:\'reviews\',t:\'点评（\' + reviewCount + \'）\'},{k:\'guides\',t:\'攻略（\' + guides.length + \'）\'}]" :key="t.k" :class="{on: tab === t.k}" @click="tab = t.k">{{ t.t }}</button>' +
       '  </div>' +
       '  <div v-if="tab === \'dishes\'">' +
       '    <dish-row v-for="d in dishes" :key="d.id" :d="d"></dish-row>' +
@@ -228,10 +252,6 @@
       '  <div v-else-if="tab === \'guides\'">' +
       '    <div class="card-grid"><guide-card v-for="g in guides" :key="g.id" :g="g"></guide-card></div>' +
       '    <fm-empty v-if="!guides.length" text="暂无相关攻略"></fm-empty>' +
-      '  </div>' +
-      '  <div v-else>' +
-      '    <div class="card-grid cols-2"><coupon-ticket v-for="p in promos" :key="p.id" :p="p"></coupon-ticket></div>' +
-      '    <fm-empty v-if="!promos.length" text="暂无优惠活动"></fm-empty>' +
       '  </div>' +
       '  <section class="section">' +
       '    <div class="section-title">相似餐厅 <span class="sub">口味与品类相近的选择</span></div>' +
@@ -260,7 +280,7 @@
     template:
       '<div v-if="d">' +
       '  <div class="detail-hero">' +
-      '    <fm-cover :hue="d.hue" :emoji="s.categoryEmoji(rest ? rest.category : \'\')" :badge="rest ? s.categoryName(rest.category) : \'\'"></fm-cover>' +
+      '    <fm-cover :hue="d.hue" :emoji="s.categoryEmoji(rest ? rest.category : \'\')" :image="d.image" :alt="d.name" :badge="rest ? s.categoryName(rest.category) : \'\'"></fm-cover>' +
       '    <div class="detail-info">' +
       '      <h1>{{ d.name }} <span v-if="d.recommend >= 90" class="pill">招牌推荐</span></h1>' +
       '      <div class="card-meta" style="font-size:14px"><fm-stars :value="d.rating"></fm-stars><span class="rating-num">{{ d.rating }}</span><span>推荐度 {{ d.recommend }}%</span></div>' +
@@ -351,7 +371,7 @@
       '  <div class="guide-content">' +
       '    <h1>{{ g.title }}</h1>' +
       '    <div class="card-meta" style="margin-bottom:16px"><span>{{ author ? author.avatar + " " + author.nickname : \'\' }}</span><span>{{ new Date(g.createdAt).toLocaleDateString("zh-CN") }}</span><span>👁 {{ g.viewCount }}</span><span v-for="t in g.tags" :key="t" class="pill gray">{{ t }}</span></div>' +
-      '    <fm-cover :hue="g.hue" :emoji="g.coverEmoji" style="border-radius:var(--radius);margin-bottom:18px"></fm-cover>' +
+      '    <fm-cover :hue="g.hue" :emoji="g.coverEmoji" :image="g.coverImage" :alt="g.title" style="border-radius:var(--radius);margin-bottom:18px"></fm-cover>' +
       '    <p v-for="(p, i) in paragraphs" :key="i" style="margin-bottom:12px">{{ p }}</p>' +
       '    <div style="display:flex;gap:10px;margin-top:20px">' +
       '      <button class="btn" :class="liked ? \'btn-danger\' : \'btn-ghost\'" @click="like">{{ liked ? "❤ 已赞" : "👍 点赞" }}（{{ g.likeCount }}）</button>' +
@@ -489,7 +509,7 @@
   /* ==================== 个人中心 ==================== */
   Pages.Profile = {
     data: function () {
-      return { tab: 'fav', favTab: 'restaurant', editingPrefs: false, prefDraft: null, nickDraft: '', editingNick: false };
+      return { tab: 'fav', favTab: 'restaurant', editingPrefs: false, prefDraft: null, nickDraft: '', editingNick: false, editingReview: null, reviewDraft: {}, passwordForm: { currentPassword: '', newPassword: '', confirmPassword: '' }, securityError: '' };
     },
     computed: {
       s: function () { return window.store; },
@@ -499,7 +519,7 @@
         var m = window.store.me();
         return m ? window.store.reviews.filter(function (r) { return r.userId === m.id; }) : [];
       },
-      coupons: function () { return window.store.myCoupons(); },
+      checkins: function () { var ud=this.ud; if(!ud) return []; return (ud.checkins || []).map(function(id){ return window.store.restaurantById(id); }).filter(Boolean); },
       favRestaurants: function () {
         var ud = this.ud; if (!ud) return [];
         return ud.favorites.restaurant.map(function (id) { return window.store.restaurantById(id); }).filter(Boolean);
@@ -525,14 +545,19 @@
         this.prefDraft = JSON.parse(JSON.stringify(p));
         this.editingPrefs = true;
       },
-      savePrefs: function () {
-        this.me.profile = JSON.parse(JSON.stringify(this.prefDraft));
+      savePrefs: async function () {
+        var profile = JSON.parse(JSON.stringify(this.prefDraft));
+        var res = await window.store.updateProfile({ profile: profile });
+        if (!res.ok) { window.store.toast(res.msg || '保存失败，请稍后再试'); return; }
         this.editingPrefs = false;
         window.store.toast('偏好已更新，推荐将随之调整');
       },
       toggle: function (arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); },
-      saveNick: function () {
-        if (this.nickDraft.trim()) { this.me.nickname = this.nickDraft.trim(); }
+      saveNick: async function () {
+        var nickname = this.nickDraft.trim();
+        if (!nickname) return;
+        var res = await window.store.updateProfile({ nickname: nickname });
+        if (!res.ok) { window.store.toast(res.msg || '保存失败，请稍后再试'); return; }
         this.editingNick = false;
       },
       applyMerchant: function () {
@@ -544,7 +569,11 @@
       },
       statusCls: function (st) {
         return { approved: 'green', pending: 'blue', rejected: 'red', offline: 'gray' }[st] || 'gray';
-      }
+      },
+      startReviewEdit: function(rv){ this.editingReview=rv; this.reviewDraft={rating:rv.rating,content:rv.content,perCapita:rv.perCapita,partySize:rv.partySize,mealTime:rv.mealTime,dishId:rv.dishId}; },
+      saveReviewEdit: async function(){ if(!this.reviewDraft.content.trim()){window.store.toast('请填写点评内容');return;} var res=await window.store.updateReview(this.editingReview.id,this.reviewDraft); if(!res.ok){window.store.toast(res.msg);return;} this.editingReview=null; window.store.toast('点评已更新，等待重新审核'); },
+      removeReview: async function(rv){ if(!window.confirm('确定删除这条点评吗？删除后无法恢复。'))return; var res=await window.store.deleteReview(rv.id); window.store.toast(res.ok?'点评已删除':res.msg); },
+      submitPassword: async function(){ this.securityError=''; var f=this.passwordForm; if(f.newPassword.length<6){this.securityError='新密码至少 6 位';return;} if(f.newPassword!==f.confirmPassword){this.securityError='两次输入的新密码不一致';return;} var res=await window.store.changePassword(f.currentPassword,f.newPassword); if(!res.ok){this.securityError=res.msg;return;} window.store.toast('密码修改成功，请使用新密码重新登录'); }
     },
     template:
       '<div v-if="me">' +
@@ -559,6 +588,13 @@
       '    <span v-if="pendingApp" class="pill blue">入驻申请审核中</span>' +
       '    <a v-if="me.role === \'merchant\'" class="btn btn-primary btn-sm" href="#/merchant">进入商家后台</a>' +
       '  </div>' +
+
+      '  <div class="fr-card" style="padding:18px;margin-top:14px"><h3 style="margin-bottom:12px">账号安全</h3><div class="security-form">' +
+      '    <div class="field"><label>当前密码</label><input class="input" type="password" autocomplete="current-password" v-model="passwordForm.currentPassword"></div>' +
+      '    <div class="field"><label>新密码</label><input class="input" type="password" autocomplete="new-password" v-model="passwordForm.newPassword"></div>' +
+      '    <div class="field"><label>确认新密码</label><input class="input" type="password" autocomplete="new-password" v-model="passwordForm.confirmPassword"></div>' +
+      '    <div v-if="securityError" class="field err">{{ securityError }}</div><button class="btn btn-primary btn-sm" @click="submitPassword">修改密码</button>' +
+      '  </div></div>' +
 
       '  <div v-if="editingNick" class="fr-card" style="padding:16px;margin-top:12px;display:flex;gap:10px">' +
       '    <input class="input" v-model="nickDraft" style="max-width:240px">' +
@@ -595,7 +631,7 @@
       '  </div>' +
 
       '  <div class="tabs">' +
-      '    <button v-for="t in [{k:\'fav\',t:\'收藏\'},{k:\'history\',t:\'浏览历史\'},{k:\'reviews\',t:\'我的点评（\' + myReviews.length + \'）\'},{k:\'coupons\',t:\'我的优惠\'}]" :key="t.k" :class="{on: tab === t.k}" @click="tab = t.k">{{ t.t }}</button>' +
+      '    <button v-for="t in [{k:\'fav\',t:\'收藏\'},{k:\'history\',t:\'浏览历史\'},{k:\'checkins\',t:\'我的打卡（\' + checkins.length + \'）\'},{k:\'reviews\',t:\'我的点评（\' + myReviews.length + \'）\'}]" :key="t.k" :class="{on: tab === t.k}" @click="tab = t.k">{{ t.t }}</button>' +
       '  </div>' +
 
       '  <div v-if="tab === \'fav\'">' +
@@ -617,24 +653,22 @@
       '    <fm-empty v-else text="暂无浏览记录"></fm-empty>' +
       '  </div>' +
 
+      '  <div v-else-if="tab === \'checkins\'">' +
+      '    <div v-if="checkins.length" class="card-grid"><a v-for="r in checkins" :key="r.id" class="fr-card checkin-card" :href="\'#/restaurants/\' + r.id"><div class="checkin-icon">📍</div><div><b>{{ r.name }}</b><div class="card-meta">{{ r.address }}</div><span class="pill green">已打卡</span></div></a></div>' +
+      '    <fm-empty v-else text="还没有打卡记录，去餐厅详情页完成第一次打卡吧" emoji="📍"></fm-empty>' +
+      '  </div>' +
       '  <div v-else-if="tab === \'reviews\'">' +
       '    <div v-for="rv in myReviews" :key="rv.id" class="review-item">' +
       '      <div class="review-head"><span class="pill" :class="statusCls(rv.auditStatus)">{{ statusPill(rv.auditStatus) }}</span>' +
       '      <fm-stars :value="rv.rating"></fm-stars><span class="when" style="color:var(--ink-3);font-size:12px">{{ new Date(rv.createdAt).toLocaleDateString(\'zh-CN\') }}</span></div>' +
       '      <div class="review-content">{{ rv.content }}</div>' +
       '      <div class="card-meta" style="margin-top:6px"><a :href="\'#/restaurants/\' + rv.restaurantId" style="color:var(--brand)">{{ s.restaurantById(rv.restaurantId) ? s.restaurantById(rv.restaurantId).name : \'\' }}</a><span>👍 {{ rv.likeCount }}</span></div>' +
+      '      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-ghost btn-sm" @click="startReviewEdit(rv)">编辑</button><button class="btn btn-danger btn-sm" @click="removeReview(rv)">删除</button></div>' +
       '    </div>' +
       '    <fm-empty v-if="!myReviews.length" text="还没有发布过点评"></fm-empty>' +
       '  </div>' +
 
-      '  <div v-else>' +
-      '    <div v-if="coupons.length" class="tbl-wrap"><table class="tbl"><thead><tr><th>优惠</th><th>餐厅</th><th>数量</th><th>状态</th></tr></thead><tbody>' +
-      '      <tr v-for="c in coupons" :key="c.promo.id"><td>{{ c.promo.title }}</td>' +
-      '      <td>{{ s.restaurantById(c.promo.restaurantId) ? s.restaurantById(c.promo.restaurantId).name : \'\' }}</td>' +
-      '      <td>×{{ c.count }}</td><td><span class="pill" :class="c.status === \'未使用\' ? \'green\' : \'gray\'">{{ c.status }}</span></td></tr>' +
-      '    </tbody></table></div>' +
-      '    <fm-empty v-else text="还没有领取优惠，去优惠中心看看"></fm-empty>' +
-      '  </div>' +
+      '  <fm-modal v-if="editingReview" title="编辑点评" @close="editingReview=null"><h2 style="margin-bottom:14px">编辑点评</h2><div class="field"><label>评分</label><select class="select" v-model.number="reviewDraft.rating"><option v-for="n in 5" :value="n">{{ n }} 星</option></select></div><div class="field"><label>点评内容</label><textarea class="textarea" rows="5" v-model="reviewDraft.content"></textarea></div><button class="btn btn-primary" @click="saveReviewEdit">保存并重新审核</button></fm-modal>' +
       '</div>'
   };
 

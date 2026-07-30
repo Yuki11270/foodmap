@@ -230,6 +230,15 @@
     { id: 'p12', restaurantId: 'r2', type: 'FULL_REDUCTION', title: '满 150 减 30（夜宵场）', threshold: 150, discountValue: 30, stock: 180, claimed: 95, startAt: daysAgo(8), endAt: daysAgo(-18), perUserLimit: 1, status: 'on' }
   ];
 
+  /* ---------- 平台公告（由平台管理员统一发布） ---------- */
+  var ANNOUNCEMENTS = [
+    { id: 'a1', type: 'new_store', title: '新店开张｜江南粤味馆入驻 FoodMap', summary: '地道广府风味来到大学城，开业期间到店打卡可领取限定小食。', content: '江南粤味馆现已正式入驻 FoodMap。主打现点现蒸的广式点心与每日慢煲老火汤，开业首周到店完成打卡，即有机会领取限定小食。', link: '#/restaurants/r14', status: 'published', pinned: true, publishAt: daysAgo(0.5), expireAt: daysAgo(-20), createdAt: daysAgo(1), updatedAt: daysAgo(0.5) },
+    { id: 'a2', type: 'new_product', title: '本周上新｜蜀香老火锅推出夏日冰粉', summary: '红糖醪糟冰粉清凉上线，搭配红锅更解辣。', content: '蜀香老火锅夏日新品红糖醪糟冰粉现已上线。手工冰粉搭配红糖、醪糟与花生碎，适合在麻辣红锅之后清爽解辣。', link: '#/restaurants/r2', status: 'published', pinned: false, publishAt: daysAgo(1.5), expireAt: daysAgo(-14), createdAt: daysAgo(2), updatedAt: daysAgo(1.5) },
+    { id: 'a3', type: 'promotion', title: '限时福利｜精选餐厅优惠券正在放送', summary: '满减、折扣和到店赠礼同步开放，数量有限。', content: '本周精选餐厅优惠券已开放领取，覆盖满减、折扣、代金券与到店赠礼。请在餐厅详情页查看活动规则和剩余数量。', link: '#/restaurants', status: 'published', pinned: false, publishAt: daysAgo(3), expireAt: daysAgo(-10), createdAt: daysAgo(4), updatedAt: daysAgo(3) },
+    { id: 'a4', type: 'event', title: '城市寻味季｜完成 3 次探店打卡点亮勋章', summary: '发现城市好味道，记录你的真实到店体验。', content: '城市寻味季正式开启。活动期间在不同餐厅完成 3 次真实探店打卡，即可点亮个人主页限定勋章。', link: '#/restaurants', status: 'published', pinned: false, publishAt: daysAgo(5), expireAt: daysAgo(-25), createdAt: daysAgo(6), updatedAt: daysAgo(5) },
+    { id: 'a5', type: 'service', title: '服务通知｜点评图片上传功能维护', summary: '维护期间文字点评和评分功能不受影响。', content: '点评图片上传功能计划于本周四 02:00 至 04:00 维护，期间文字点评、评分和收藏功能可正常使用。', link: '', status: 'draft', pinned: false, publishAt: null, expireAt: null, createdAt: daysAgo(0.2), updatedAt: daysAgo(0.2) }
+  ];
+
   /* ---------- 用户行为种子（驱动协同过滤） ---------- */
   // action: view/search_click/like/favorite/claim/checkin/review/rating/dislike
   var BEHAVIORS = []; // { userId, itemType, itemId, action, rating?, at }
@@ -329,10 +338,10 @@
   window.DB = {
     CITY: CITY, DISTRICTS: DISTRICTS, CATEGORIES: CATEGORIES, TAGS: TAGS,
     USERS: USERS, MERCHANTS: MERCHANTS, RESTAURANTS: RESTAURANTS, DISHES: DISHES,
-    REVIEWS: REVIEWS, GUIDES: GUIDES, PROMOTIONS: PROMOTIONS,
+    REVIEWS: REVIEWS, GUIDES: GUIDES, PROMOTIONS: PROMOTIONS, ANNOUNCEMENTS: ANNOUNCEMENTS,
     BEHAVIORS: BEHAVIORS, USER_STATE: USER_STATE,
     MERCHANT_APPS: MERCHANT_APPS, AUDIT_LOGS: AUDIT_LOGS,
     CLUSTERS: CLUSTERS,
-    _seq: { review: reviewSeq, dish: DISHES.length, restaurant: RESTAURANTS.length, guide: GUIDES.length, promotion: PROMOTIONS.length, user: 10, merchantApp: 1, merchant: 2 }
+    _seq: { review: reviewSeq, dish: DISHES.length, restaurant: RESTAURANTS.length, guide: GUIDES.length, promotion: PROMOTIONS.length, announcement: ANNOUNCEMENTS.length, user: 10, merchantApp: 1, merchant: 2 }
   };
 })();
