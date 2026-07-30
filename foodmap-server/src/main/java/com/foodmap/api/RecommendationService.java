@@ -20,8 +20,8 @@ public class RecommendationService {
         Map<String, Double> interests = interests(state, userId);
         Evidence evidence = evidence(state, userId);
         String strategy = userId == null ? "hot" : interests.isEmpty() ? "cold_start" : "personalized";
-        restaurants.sort((a,b) -> Double.compare(score(b, interests, false), score(a, interests, false)));
-        dishes.sort((a,b) -> Double.compare(score(b, interests, true), score(a, interests, true)));
+        restaurants.sort((a,b) -> Double.compare(score(state, b, interests, false), score(state, a, interests, false)));
+        dishes.sort((a,b) -> Double.compare(score(state, b, interests, true), score(state, a, interests, true)));
         ObjectNode out = store.mapper().createObjectNode();
         out.put("strategy", strategy).put("modelVersion", MODEL).put("coldStart", "cold_start".equals(strategy));
         out.set("restaurants", "hot".equals(strategy) ? raw(restaurants, restaurantLimit) : ranked(state, restaurants, restaurantLimit, strategy, evidence, false));
@@ -38,7 +38,7 @@ public class RecommendationService {
         String strategy=userId==null?"hot":interests.isEmpty()?"cold_start":"personalized";
         List<ObjectNode> items="dishes".equals(type)?dishes(state):restaurants(state);
         boolean dish="dishes".equals(type);
-        items.sort((a,b)->Double.compare(score(b,interests,dish),score(a,interests,dish)));
+        items.sort((a,b)->Double.compare(score(state,b,interests,dish),score(state,a,interests,dish)));
         ObjectNode out=store.mapper().createObjectNode(); out.put("strategy",strategy).put("modelVersion",MODEL); out.set(type,ranked(state,items,limit,strategy,evidence(state,userId),dish));
         ArrayNode legacy=out.putArray("items"); for(int i=0;i<Math.min(limit,items.size());i++) legacy.add(items.get(i));
         return out;
@@ -65,7 +65,7 @@ public class RecommendationService {
             if(evidence.favorites().contains(category))return new Reason("和你收藏的"+name+"口味相近","r-cf");
         }
         if(dish&&rank%4==1&&item.path("recommend").asInt()>=80)return new Reason("推荐度 "+item.path("recommend").asInt()+"%，是店内热门菜","r-hot");
-        double rating=dish?item.path("rating").asDouble():item.path("baseRating").asDouble();
+        double rating=dish?item.path("rating").asDouble():effectiveRating(state,item);
         if(rating>0)return new Reason("评分 "+String.format(Locale.ROOT,"%.1f",rating)+"，近期口碑不错","r-hot");
         if(evidence.profile().contains(category))return new Reason("符合你设置的"+name+"口味偏好","r-profile");
         return new Reason("当前人气推荐","r-hot");
@@ -103,7 +103,18 @@ public class RecommendationService {
         }
         return out;
     }
-    private double score(ObjectNode item,Map<String,Double> interests,boolean dish){String category=item.path("category").asText();double affinity=interests.getOrDefault(category,0d)*2;double quality=dish?item.path("recommend").asDouble():item.path("baseRating").asDouble()*1.2+(item.path("featured").asBoolean()?2:0);return quality+affinity+freshness(item.path("createdAt").asLong());}
+    private double effectiveRating(ObjectNode state,ObjectNode restaurant){
+        double sum=0,count=0;
+        if(restaurant.hasNonNull("baseRating")){sum=restaurant.path("baseRating").asDouble()*8;count=8;}
+        String restaurantId=restaurant.path("id").asText();
+        for(JsonNode review:state.withArray("REVIEWS")){
+            if(restaurantId.equals(review.path("restaurantId").asText())&&"approved".equals(review.path("auditStatus").asText())){
+                sum+=review.path("rating").asDouble();count++;
+            }
+        }
+        return count==0?0:Math.round(sum/count*10)/10d;
+    }
+    private double score(ObjectNode state,ObjectNode item,Map<String,Double> interests,boolean dish){String category=item.path("category").asText();double affinity=interests.getOrDefault(category,0d)*2;double quality=dish?item.path("recommend").asDouble():effectiveRating(state,item)*1.2+(item.path("featured").asBoolean()?2:0);return quality+affinity+freshness(item.path("createdAt").asLong());}
     private double freshness(long at){return at<=0?0:Math.max(0,1-(System.currentTimeMillis()-at)/2.592e9);}
     private Map<String,Double> interests(ObjectNode state,String uid){
         Map<String,Double> out=new HashMap<>();if(uid==null)return out;
