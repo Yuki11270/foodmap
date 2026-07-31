@@ -284,7 +284,7 @@
     template:
       '<fm-modal title="登录或注册" @close="$emit(\'close\')">' +
       '  <h2>欢迎来到 FoodMap</h2>' +
-      '  <p class="modal-sub">登录后可收藏、点评、领取优惠并获得个性化推荐</p>' +
+      '  <p class="modal-sub">登录后可收藏、点评、到店打卡并获得个性化推荐</p>' +
       '  <div class="auth-tabs">' +
       '    <button :class="{on: tab === \'login\'}" @click="tab = \'login\'; err = \'\'">登录</button>' +
       '    <button :class="{on: tab === \'register\'}" @click="tab = \'register\'; err = \'\'">注册新账号</button>' +

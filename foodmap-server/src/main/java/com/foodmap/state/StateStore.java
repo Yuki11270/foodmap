@@ -157,7 +157,10 @@ public class StateStore {
     }
 
     private void migrateAnnouncements() {
-        if (state.has("ANNOUNCEMENTS")) return;
+        if (state.has("ANNOUNCEMENTS")) {
+            migrateLegacyCouponAnnouncement();
+            return;
+        }
         long now = System.currentTimeMillis();
         ArrayNode announcements = state.putArray("ANNOUNCEMENTS");
         addAnnouncement(announcements, "a1", "new_store", "新店开张｜江南粤味馆入驻 FoodMap",
@@ -168,9 +171,9 @@ public class StateStore {
                 "红糖醪糟冰粉清凉上线，搭配红锅更解辣。",
                 "蜀香老火锅夏日新品红糖醪糟冰粉现已上线。手工冰粉搭配红糖、醪糟与花生碎，适合在麻辣红锅之后清爽解辣。",
                 "#/restaurants/r2", false, now - 36 * 3600000L, now + 14 * 86400000L);
-        addAnnouncement(announcements, "a3", "promotion", "限时福利｜精选餐厅优惠券正在放送",
-                "满减、折扣和到店赠礼同步开放，数量有限。",
-                "本周精选餐厅优惠券已开放领取，覆盖满减、折扣、代金券与到店赠礼。请在餐厅详情页查看活动规则和剩余数量。",
+        addAnnouncement(announcements, "a3", "service", "本周榜单｜人气餐厅与高分菜品已更新",
+                "热门、性价比和新锐榜单同步更新，发现更多附近好店。",
+                "本周榜单已更新，打开餐厅列表即可按菜系、商圈、评分和价格筛选，找到适合你的下一站。",
                 "#/restaurants", false, now - 3 * 86400000L, now + 10 * 86400000L);
         addAnnouncement(announcements, "a4", "event", "城市寻味季｜完成 3 次探店打卡点亮勋章",
                 "发现城市好味道，记录你的真实到店体验。",
@@ -182,6 +185,18 @@ public class StateStore {
                 .put("content", "点评图片上传功能计划于本周四 02:00 至 04:00 维护，期间文字点评、评分和收藏功能可正常使用。")
                 .put("link", "").put("status", "draft").put("pinned", false)
                 .putNull("publishAt").putNull("expireAt").put("createdAt", now).put("updatedAt", now);
+    }
+
+    private void migrateLegacyCouponAnnouncement() {
+        findOptional("ANNOUNCEMENTS", "a3").ifPresent(item -> {
+            if (item.path("title").asText().contains("优惠券")) {
+                item.put("type", "service")
+                        .put("title", "本周榜单｜人气餐厅与高分菜品已更新")
+                        .put("summary", "热门、性价比和新锐榜单同步更新，发现更多附近好店。")
+                        .put("content", "本周榜单已更新，打开餐厅列表即可按菜系、商圈、评分和价格筛选，找到适合你的下一站。")
+                        .put("link", "#/restaurants");
+            }
+        });
     }
 
     private void addAnnouncement(ArrayNode target, String id, String type, String title, String summary,

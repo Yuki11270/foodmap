@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -29,6 +31,22 @@ class ApiIntegrationTest {
         String json=mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\""+username+"\",\"password\":\"123456\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0)).andReturn().getResponse().getContentAsString();
         JsonNode body=mapper.readTree(json);return body.path("data").path("accessToken").asText();
+    }
+    private String registerRecommendationUser(String cuisine) throws Exception {
+        String username="rec_"+Long.toString(System.nanoTime(),36);
+        String cuisines=cuisine==null?"[]":"[\""+cuisine+"\"]";
+        String payload="{\"username\":\""+username+"\",\"password\":\"123456\",\"nickname\":\"推荐测试\",\"district\":\"wenhui\",\"priceMin\":0,\"priceMax\":999,\"cuisines\":"+cuisines+",\"tastes\":[],\"avoids\":[]}";
+        String json=mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return mapper.readTree(json).path("data").path("accessToken").asText();
+    }
+    private JsonNode recommendationHome(String token) throws Exception {
+        String json=mvc.perform(get("/api/recommendations/home").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return mapper.readTree(json).path("data");
+    }
+    private Set<String> recommendationIds(JsonNode home) {
+        Set<String> ids=new HashSet<>();for(JsonNode entry:home.path("restaurants"))ids.add(entry.path("item").path("id").asText());return ids;
     }
     @Test void publicCatalogAndRecommendationsAreAvailable() throws Exception {
         mvc.perform(get("/api/restaurants")).andExpect(status().isOk())
@@ -149,5 +167,62 @@ class ApiIntegrationTest {
             }
         }
         assertTrue(checkedRatings > 0, "recommendations should include at least one rating-based reason");
+    }
+
+    @Test void recommendationChangesAfterProfileUpdate() throws Exception {
+        String token=registerRecommendationUser("chuancai");String auth="Bearer "+token;
+        JsonNode before=recommendationHome(token);
+        assertEquals("chuancai",before.path("restaurants").path(0).path("item").path("category").asText());
+
+        String profile="{\"profile\":{\"cityId\":1,\"districts\":[\"gaoxin\"],\"priceMin\":0,\"priceMax\":80,\"cuisines\":[\"tianpin\"],\"tastes\":[\"甜\"],\"avoids\":[]}}";
+        mvc.perform(put("/api/users/me/profile").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(profile)).andExpect(status().isOk());
+        JsonNode after=recommendationHome(token);
+        assertEquals("tianpin",after.path("restaurants").path(0).path("item").path("category").asText());
+        assertNotEquals(recommendationIds(before),recommendationIds(after));
+    }
+
+    @Test void favoriteCheckinAndBehaviorSignalsChangeRecommendations() throws Exception {
+        String favoriteToken=registerRecommendationUser(null), favoriteAuth="Bearer "+favoriteToken;
+        JsonNode favoriteBefore=recommendationHome(favoriteToken);
+        mvc.perform(post("/api/favorites").header("Authorization",favoriteAuth).contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"restaurant\",\"id\":\"r21\"}"))
+            .andExpect(status().isOk());
+        JsonNode favoriteAfter=recommendationHome(favoriteToken);
+        assertEquals("yuecai",favoriteAfter.path("restaurants").path(0).path("item").path("category").asText());
+        assertFalse(recommendationIds(favoriteAfter).contains("r21"));
+        assertNotEquals(recommendationIds(favoriteBefore),recommendationIds(favoriteAfter));
+        mvc.perform(delete("/api/favorites").header("Authorization",favoriteAuth).contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"restaurant\",\"id\":\"r21\"}"))
+            .andExpect(status().isOk());
+        JsonNode favoriteRemoved=recommendationHome(favoriteToken);
+        assertNotEquals(recommendationIds(favoriteAfter),recommendationIds(favoriteRemoved));
+
+        String checkinToken=registerRecommendationUser(null), checkinAuth="Bearer "+checkinToken;
+        JsonNode checkinBefore=recommendationHome(checkinToken);
+        mvc.perform(post("/api/restaurants/r17/checkins").header("Authorization",checkinAuth)).andExpect(status().isOk());
+        JsonNode checkinAfter=recommendationHome(checkinToken);
+        assertEquals("huoguo",checkinAfter.path("restaurants").path(0).path("item").path("category").asText());
+        assertFalse(recommendationIds(checkinAfter).contains("r17"));
+        assertNotEquals(recommendationIds(checkinBefore),recommendationIds(checkinAfter));
+
+        String behaviorToken=registerRecommendationUser(null), behaviorAuth="Bearer "+behaviorToken;
+        JsonNode behaviorBefore=recommendationHome(behaviorToken);
+        for(int i=0;i<3;i++)mvc.perform(post("/api/behaviors").header("Authorization",behaviorAuth).contentType(MediaType.APPLICATION_JSON).content("{\"itemType\":\"restaurant\",\"itemId\":\"r27\",\"action\":\"view\"}"))
+            .andExpect(status().isOk());
+        JsonNode behaviorAfter=recommendationHome(behaviorToken);
+        assertEquals("tianpin",behaviorAfter.path("restaurants").path(0).path("item").path("category").asText());
+        assertNotEquals(recommendationIds(behaviorBefore),recommendationIds(behaviorAfter));
+
+        String dislikeId=behaviorAfter.path("restaurants").path(0).path("item").path("id").asText();
+        mvc.perform(post("/api/recommendations/restaurant/"+dislikeId+"/feedback").header("Authorization",behaviorAuth)).andExpect(status().isOk());
+        mvc.perform(post("/api/behaviors").header("Authorization",behaviorAuth).contentType(MediaType.APPLICATION_JSON).content("{\"itemType\":\"restaurant\",\"itemId\":\""+dislikeId+"\",\"action\":\"dislike\"}"))
+            .andExpect(status().isOk());
+        assertFalse(recommendationIds(recommendationHome(behaviorToken)).contains(dislikeId));
+
+        String ratingToken=registerRecommendationUser(null), ratingAuth="Bearer "+ratingToken;
+        JsonNode ratingBefore=recommendationHome(ratingToken);
+        mvc.perform(post("/api/behaviors").header("Authorization",ratingAuth).contentType(MediaType.APPLICATION_JSON).content("{\"itemType\":\"restaurant\",\"itemId\":\"r13\",\"action\":\"rating\",\"rating\":5}"))
+            .andExpect(status().isOk());
+        JsonNode ratingAfter=recommendationHome(ratingToken);
+        assertEquals("xiaochi",ratingAfter.path("restaurants").path(0).path("item").path("category").asText());
+        assertNotEquals(recommendationIds(ratingBefore),recommendationIds(ratingAfter));
     }
 }

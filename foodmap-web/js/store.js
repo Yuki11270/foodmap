@@ -12,6 +12,10 @@
     return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], claims: {}, couponCodes: {}, usedClaims: [], history: [] };
   }
 
+  function notifyRecommendationsChanged(reason) {
+    window.dispatchEvent(new CustomEvent('foodmap:recommendations-changed', { detail: { reason: reason || 'interaction' } }));
+  }
+
   var store = Vue.reactive({
     /* ---------- 会话 ---------- */
     userId: null,
@@ -133,13 +137,17 @@
       if (patch.nickname != null) m.nickname = patch.nickname;
       if (patch.avatar != null) m.avatar = patch.avatar;
       if (patch.profile != null) m.profile = JSON.parse(JSON.stringify(patch.profile));
-      if (!(window.FoodMapApi && window.FoodMapApi.online)) return Promise.resolve({ ok: true, user: m });
+      if (!(window.FoodMapApi && window.FoodMapApi.online)) {
+        if (patch.profile != null) notifyRecommendationsChanged('profile');
+        return Promise.resolve({ ok: true, user: m });
+      }
       var self = this;
       return window.FoodMapApi.request('/users/me/profile', { method: 'PUT', body: JSON.stringify(patch) }).then(function (saved) {
         if (saved) {
           var idx = self.users.findIndex(function (u) { return u.id === saved.id; });
           if (idx >= 0) self.users.splice(idx, 1, saved); else self.users.push(saved);
         }
+        if (patch.profile != null) notifyRecommendationsChanged('profile');
         return { ok: true, user: saved || m };
       }).catch(function (e) { return { ok: false, msg: e.message }; });
     },
@@ -187,11 +195,13 @@
     },
 
     /* ================= 行为记录（§7.2） ================= */
-    recordBehavior: function (itemType, itemId, action, rating) {
+    recordBehavior: function (itemType, itemId, action, rating, notify) {
       var m = this.me();
-      if (!m) return;
+      if (!m) return Promise.resolve(null);
       this.behaviors.push({ userId: m.id, itemType: itemType, itemId: itemId, action: action, rating: rating || null, at: Date.now() });
-      if (window.FoodMapApi) window.FoodMapApi.send('/behaviors', 'POST', { itemType: itemType, itemId: itemId, action: action, rating: rating || null });
+      var sync = window.FoodMapApi ? window.FoodMapApi.send('/behaviors', 'POST', { itemType: itemType, itemId: itemId, action: action, rating: rating || null }) : Promise.resolve(null);
+      if (notify !== false) sync.then(function () { notifyRecommendationsChanged(action); });
+      return sync;
     },
     recordView: function (itemType, itemId, title) {
       var m = this.me();
@@ -211,13 +221,15 @@
       var idx = arr.indexOf(id);
       if (idx >= 0) {
         arr.splice(idx, 1);
-        if (window.FoodMapApi) window.FoodMapApi.send('/favorites', 'DELETE', { type: type, id: id });
+        var removeSync = window.FoodMapApi ? window.FoodMapApi.send('/favorites', 'DELETE', { type: type, id: id }) : Promise.resolve(null);
+        removeSync.then(function () { notifyRecommendationsChanged('favorite'); });
         this.toast('已取消收藏');
         return false;
       }
       arr.push(id);
-      if (window.FoodMapApi) window.FoodMapApi.send('/favorites', 'POST', { type: type, id: id });
-      this.recordBehavior(type, id, 'favorite');
+      var favoriteSync = window.FoodMapApi ? window.FoodMapApi.send('/favorites', 'POST', { type: type, id: id }) : Promise.resolve(null);
+      var favoriteBehaviorSync = this.recordBehavior(type, id, 'favorite', null, false);
+      Promise.all([favoriteSync, favoriteBehaviorSync]).then(function () { notifyRecommendationsChanged('favorite'); });
       this.toast('已收藏');
       return true;
     },
@@ -274,8 +286,9 @@
         var i = arr.indexOf(id);
         if (i >= 0) arr.splice(i, 1);
       });
-      this.recordBehavior(type, id, 'dislike');
-      if (window.FoodMapApi) window.FoodMapApi.send('/recommendations/' + type + '/' + id + '/feedback', 'POST', { action: 'dislike' });
+      var dislikeBehaviorSync = this.recordBehavior(type, id, 'dislike', null, false);
+      var feedbackSync = window.FoodMapApi ? window.FoodMapApi.send('/recommendations/' + type + '/' + id + '/feedback', 'POST', { action: 'dislike' }) : Promise.resolve(null);
+      Promise.all([dislikeBehaviorSync, feedbackSync]).then(function () { notifyRecommendationsChanged('dislike'); });
       this.toast('已减少此类推荐');
       return true;
     },
@@ -285,8 +298,9 @@
       var ud = this.ud();
       if (ud.checkins.indexOf(rid) >= 0) { this.toast('已打卡过该餐厅'); return false; }
       ud.checkins.push(rid);
-      if (window.FoodMapApi) window.FoodMapApi.send('/restaurants/' + rid + '/checkins', 'POST');
-      this.recordBehavior('restaurant', rid, 'checkin');
+      var checkinSync = window.FoodMapApi ? window.FoodMapApi.send('/restaurants/' + rid + '/checkins', 'POST') : Promise.resolve(null);
+      var checkinBehaviorSync = this.recordBehavior('restaurant', rid, 'checkin', null, false);
+      Promise.all([checkinSync, checkinBehaviorSync]).then(function () { notifyRecommendationsChanged('checkin'); });
       this.toast('打卡成功');
       return true;
     },
@@ -325,8 +339,11 @@
         ud.claims[pid] = (ud.claims[pid] || 0) + 1;
         (ud.couponCodes[pid] || (ud.couponCodes[pid] = [])).push({ code: 'FM-DEMO-' + Date.now().toString(36).toUpperCase(), status: 'unused', claimedAt: Date.now() });
       }
-      this.recordBehavior('promotion', pid, 'claim');
-      this.recordBehavior('restaurant', p.restaurantId, 'claim');
+      await Promise.all([
+        this.recordBehavior('promotion', pid, 'claim', null, false),
+        this.recordBehavior('restaurant', p.restaurantId, 'claim', null, false)
+      ]);
+      notifyRecommendationsChanged('claim');
       this.toast('领取成功');
       return true;
     },

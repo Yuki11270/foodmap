@@ -7,7 +7,7 @@
 
   /* ==================== 首页 ==================== */
   Pages.Home = {
-    data: function () { return { remoteFeed: null, userChangedHandler: null }; },
+    data: function () { return { remoteFeed: null, userChangedHandler: null, recommendationChangedHandler: null, recommendationTimer: null, recommendationSeq: 0 }; },
     computed: {
       s: function () { return window.store; },
       feed: function () { return this.remoteFeed || window.Rec.getHomeFeed(); },
@@ -26,12 +26,33 @@
     },
     mounted: function () {
       this.userChangedHandler = this.loadRecommendations.bind(this);
+      this.recommendationChangedHandler = this.scheduleRecommendations.bind(this);
       window.addEventListener('foodmap:user-changed', this.userChangedHandler);
+      window.addEventListener('foodmap:recommendations-changed', this.recommendationChangedHandler);
       this.loadRecommendations();
     },
-    beforeUnmount: function () { window.removeEventListener('foodmap:user-changed', this.userChangedHandler); },
+    beforeUnmount: function () {
+      window.removeEventListener('foodmap:user-changed', this.userChangedHandler);
+      window.removeEventListener('foodmap:recommendations-changed', this.recommendationChangedHandler);
+      clearTimeout(this.recommendationTimer);
+    },
     methods: {
-      loadRecommendations: function () { var self=this; if(window.FoodMapApi&&window.FoodMapApi.online) window.FoodMapApi.recommendHome().then(function(feed){self.remoteFeed=feed;}).catch(function(){self.remoteFeed=null;}); },
+      scheduleRecommendations: function () {
+        var self = this;
+        clearTimeout(this.recommendationTimer);
+        this.recommendationTimer = setTimeout(function () { self.loadRecommendations(); }, 80);
+      },
+      loadRecommendations: function () {
+        var self = this;
+        var seq = ++this.recommendationSeq;
+        if (window.FoodMapApi && window.FoodMapApi.online) {
+          window.FoodMapApi.recommendHome().then(function (feed) {
+            if (seq === self.recommendationSeq) self.remoteFeed = feed;
+          }).catch(function () { if (seq === self.recommendationSeq) self.remoteFeed = null; });
+        } else {
+          this.remoteFeed = null;
+        }
+      },
       ratingOf: function (id) { return window.store.ratingOf(id); }
     },
     template:
@@ -107,7 +128,7 @@
     data: function () { return { type: '', opened: null }; },
     computed: {
       s: function () { return window.store; },
-      types: function () { return ['new_store', 'new_product', 'promotion', 'event', 'service']; },
+      types: function () { return ['new_store', 'new_product', 'event', 'service']; },
       list: function () {
         var self = this;
         return window.store.publishedAnnouncements().filter(function (a) { return !self.type || a.type === self.type; });
@@ -119,7 +140,7 @@
     },
     template:
       '<div class="announcement-page">' +
-      '  <div class="page-head"><h1>公告中心</h1><p class="desc">查看新品、新店、优惠活动和平台服务动态</p></div>' +
+      '  <div class="page-head"><h1>公告中心</h1><p class="desc">查看新品、新店、探店活动和平台服务动态</p></div>' +
       '  <div class="announcement-filters"><button class="chip" :class="{on: !type}" @click="type = \'\'">全部</button><button v-for="t in types" :key="t" class="chip" :class="{on: type === t}" @click="type = t">{{ s.announcementType(t) }}</button></div>' +
       '  <div v-if="list.length" class="announcement-feed">' +
       '    <article v-for="a in list" :key="a.id" class="announcement-entry">' +
