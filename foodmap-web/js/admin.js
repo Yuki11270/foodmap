@@ -5,9 +5,63 @@
   'use strict';
   var Pages = window.Pages;
 
-  /* ==================== 后台布局（导航由顶栏角色菜单统一承担，不再重复侧栏） ==================== */
+  /* ==================== 后台布局（方案 A：左侧工作区导航 + 内容面板） ==================== */
+  var WORKSPACE_NAV = {
+    merchant: [
+      { path: '/merchant', label: '经营总览' },
+      { path: '/merchant/restaurant', label: '餐厅维护' },
+      { path: '/merchant/dishes', label: '菜品维护' },
+      { path: '/merchant/reviews', label: '点评回复' }
+    ],
+    admin: [
+      { path: '/admin', label: '数据看板' },
+      { path: '/admin/announcements', label: '公告管理' },
+      { path: '/admin/audits', label: '内容审核' },
+      { path: '/admin/users', label: '用户管理' },
+      { path: '/admin/tags', label: '分类标签' }
+    ]
+  };
+
   Pages.AdminShell = {
-    template: '<div class="admin-layout"><section><slot></slot></section></div>'
+    data: function () { return { current: window.location.hash || '#/', showEditProfile: false }; },
+    computed: {
+      me: function () { return window.store.me(); },
+      role: function () { return this.me && (this.me.role === 'admin' || this.me.role === 'merchant') ? this.me.role : 'merchant'; },
+      links: function () { return WORKSPACE_NAV[this.role] || []; },
+      workspaceTitle: function () { return this.role === 'admin' ? '平台管理后台' : '商家工作台'; },
+      workspaceLabel: function () { return this.role === 'admin' ? '管理后台' : '商家工作区'; },
+      currentPath: function () { return (this.current || '#/').replace(/^#/, '').split('?')[0] || '/'; }
+    },
+    mounted: function () { this._hashChange = function () { this.current = window.location.hash || '#/'; }.bind(this); window.addEventListener('hashchange', this._hashChange); },
+    beforeUnmount: function () { window.removeEventListener('hashchange', this._hashChange); },
+    methods: {
+      isActive: function (path) {
+        if (path === '/merchant' || path === '/admin') return this.currentPath === path;
+        return this.currentPath === path || this.currentPath.indexOf(path + '/') === 0;
+      }
+    },
+    template: `
+      <div class="admin-layout">
+        <aside class="admin-sidebar">
+          <div class="admin-sidebar-head">
+            <span class="admin-kicker">FoodMap · 工作台</span>
+            <div class="admin-identity">
+              <fm-avatar :user="me" class="admin-avatar"></fm-avatar>
+              <div><h2>{{ workspaceTitle }}</h2><p>{{ me ? me.nickname : '' }}</p></div>
+            </div>
+            <button v-if="role === 'merchant'" class="admin-edit-profile" type="button" @click="showEditProfile = true">编辑头像与昵称</button>
+          </div>
+          <nav class="admin-sidebar-nav" :aria-label="workspaceLabel">
+            <div class="admin-sidebar-label">{{ workspaceLabel }}</div>
+            <a v-for="item in links" :key="item.path" :href="'#' + item.path" :class="{on: isActive(item.path)}" :aria-current="isActive(item.path) ? 'page' : null">
+              <span>{{ item.label }}</span><b aria-hidden="true">→</b>
+            </a>
+          </nav>
+          <div class="admin-sidebar-foot"><span>{{ role === 'admin' ? '平台管理员' : '入驻商家' }}</span><small>登录状态正常</small></div>
+        </aside>
+        <section class="admin-main"><slot></slot></section>
+        <edit-profile-dialog v-if="role === 'merchant' && showEditProfile" @close="showEditProfile = false"></edit-profile-dialog>
+      </div>`
   };
 
   function merchantOf() {
@@ -590,7 +644,7 @@
       '  <div class="page-head"><h1>用户管理</h1><p class="desc">查看用户状态，并处理需要限制登录的账号</p></div>' +
       '  <div class="field" style="max-width:320px"><input class="input" v-model="kw" placeholder="搜索用户名 / 昵称"></div>' +
       '  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>用户</th><th>角色</th><th>口味簇</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
-      '    <tr v-for="u in list" :key="u.id"><td>{{ u.avatar }} {{ u.nickname }}<span class="card-meta" style="margin-left:6px">@{{ u.username }}</span></td>' +
+      '    <tr v-for="u in list" :key="u.id"><td><fm-avatar :user="u" class="ava-s"></fm-avatar> {{ u.nickname }}<span class="card-meta" style="margin-left:6px">@{{ s.handleOf(u) }}</span></td>' +
       '    <td><span class="pill" :class="u.role === \'admin\' ? \'purple\' : u.role === \'merchant\' ? \'blue\' : \'gray\'">{{ {user:\'用户\',merchant:\'商家\',admin:\'管理员\'}[u.role] }}</span></td>' +
       '    <td>{{ u.cluster || \'—\' }}</td>' +
       '    <td><span class="pill" :class="u.status === \'active\' ? \'green\' : \'red\'">{{ u.status === \'active\' ? \'正常\' : \'已禁用\' }}</span></td>' +

@@ -7,17 +7,16 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const ROUTES_GUEST = [
-  ['#/', '发现附近值得吃的美食'],
+  ['#/', '精选美食攻略'],
   ['#/restaurants', '餐厅列表'],
   ['#/restaurants/r1', '巷里川味馆'],
   ['#/restaurants/r4', '鮨一·寿司割烹'],
   ['#/dishes/d1', '水煮鱼'],
   ['#/guides', '探店攻略'],
   ['#/guides/g1', '杭州川菜地图'],
-  ['#/promotions', '优惠中心'],
   ['#/search?q=%E5%B7%9D%E8%8F%9C', '搜索'],
   ['#/publish', '欢迎来到 FoodMap'],       // 游客 → 自动弹出登录弹窗
-  ['#/profile', '发现附近值得吃的美食'],   // 游客 → 回退首页
+  ['#/profile', '精选美食攻略'],           // 游客 → 回退首页
   ['#/admin', '没有访问该页面的权限'],
   ['#/merchant', '没有访问该页面的权限'],
   ['#/not-exists', '页面不存在']
@@ -26,7 +25,6 @@ const ROUTES_MERCHANT = [
   ['#/merchant', '经营总览'],
   ['#/merchant/restaurant', '餐厅维护'],
   ['#/merchant/dishes', '菜品维护'],
-  ['#/merchant/promotions', '优惠维护'],
   ['#/merchant/reviews', '点评回复']
 ];
 const ROUTES_ADMIN = [
@@ -82,6 +80,7 @@ async function main() {
   // 未登录受保护接口语义：普通用户访问管理路由被拦
   console.log('== 越权拦截 ==');
   win.store.login('user1', '123456');
+  await check('#/profile', '个人资料', 'user1');
   await check('#/admin', '没有访问该页面的权限', 'user1');
   await check('#/merchant', '没有访问该页面的权限', 'user1');
   win.store.logout();

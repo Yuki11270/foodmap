@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -48,11 +49,36 @@ class ApiIntegrationTest {
     private Set<String> recommendationIds(JsonNode home) {
         Set<String> ids=new HashSet<>();for(JsonNode entry:home.path("restaurants"))ids.add(entry.path("item").path("id").asText());return ids;
     }
+    private JsonNode foodCatalog() throws Exception {
+        try (var in = new ClassPathResource("static/assets/food/catalog.json").getInputStream()) {
+            return mapper.readTree(in);
+        }
+    }
+    private Map<String, String> catalogImageMap(JsonNode catalog, String kind) {
+        Map<String, String> result = new HashMap<>();
+        catalog.path("itemImages").path(kind).fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asText()));
+        return result;
+    }
+    private Map<String, String> categoryImageMap(JsonNode catalog) {
+        Map<String, String> result = new HashMap<>();
+        catalog.path("categoryImages").fields().forEachRemaining(e -> result.put(e.getKey(), e.getValue().asText()));
+        return result;
+    }
     @Test void publicCatalogAndRecommendationsAreAvailable() throws Exception {
-        mvc.perform(get("/api/restaurants")).andExpect(status().isOk())
+        JsonNode catalog = foodCatalog();
+        Map<String, String> restaurantImages = catalogImageMap(catalog, "restaurants");
+        Map<String, String> categoryImages = categoryImageMap(catalog);
+        String listJson = mvc.perform(get("/api/restaurants")).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.total").value(32))
-            .andExpect(jsonPath("$.data.items[0].image").value("assets/food/dishes/d1.jpg"))
-            .andExpect(jsonPath("$.data.items[1].image").value("assets/food/dishes/d4.jpg"));
+            .andReturn().getResponse().getContentAsString();
+        JsonNode items = mapper.readTree(listJson).path("data").path("items");
+        for (int i = 0; i < 2; i++) {
+            JsonNode item = items.path(i);
+            String expected = restaurantImages.getOrDefault(item.path("id").asText(),
+                categoryImages.get(item.path("category").asText()));
+            assertEquals(expected, item.path("image").asText(),
+                item.path("id").asText() + " cover should follow the food catalog");
+        }
         for (String category : new String[]{"chuancai", "huoguo", "xiangcai", "yuecai", "riliao", "shaokao", "tianpin", "kafei", "kuaican", "xiaochi"}) {
             mvc.perform(get("/api/restaurants").param("category", category)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(3)));
@@ -130,16 +156,25 @@ class ApiIntegrationTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         JsonNode state = mapper.readTree(bootstrapJson).path("data");
 
-        Map<String, JsonNode> firstDishByRestaurant = new HashMap<>();
-        for (JsonNode dish : state.path("DISHES")) {
-            assertEquals("assets/food/dishes/" + dish.path("id").asText() + ".jpg", dish.path("image").asText());
-            firstDishByRestaurant.putIfAbsent(dish.path("restaurantId").asText(), dish);
-        }
+        JsonNode catalog = foodCatalog();
+        Map<String, String> restaurantImages = catalogImageMap(catalog, "restaurants");
+        Map<String, String> dishImages = catalogImageMap(catalog, "dishes");
+        Map<String, String> categoryImages = categoryImageMap(catalog);
         for (JsonNode restaurant : state.path("RESTAURANTS")) {
-            String image = restaurant.path("image").asText();
-            assertTrue(image.startsWith("assets/food/dishes/"), restaurant.path("name").asText() + " should use a matching dish cover");
-            JsonNode firstDish = firstDishByRestaurant.get(restaurant.path("id").asText());
-            if (firstDish != null) assertEquals(firstDish.path("image").asText(), image, restaurant.path("name").asText());
+            String expected = restaurantImages.getOrDefault(restaurant.path("id").asText(),
+                categoryImages.get(restaurant.path("category").asText()));
+            assertEquals(expected, restaurant.path("image").asText(),
+                restaurant.path("name").asText() + " should use the catalog cover");
+        }
+        for (JsonNode dish : state.path("DISHES")) {
+            String image = dish.path("image").asText();
+            String declared = dishImages.get(dish.path("id").asText());
+            if (declared != null) {
+                assertEquals(declared, image, dish.path("name").asText() + " should use its catalog photo");
+            } else {
+                assertTrue(categoryImages.containsValue(image) || restaurantImages.containsValue(image),
+                    dish.path("name").asText() + " should fall back to a catalog category or restaurant photo");
+            }
         }
 
         int checkedRatings = 0;

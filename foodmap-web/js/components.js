@@ -10,6 +10,86 @@
     Vue.component = function (name, def) { window.FM_COMPONENTS[name] = def; return def; };
   }
 
+  /* ---------- 食物图片映射：离线 Mock 也使用与编号对应的本地素材 ---------- */
+  var FOOD_IMAGE_DIRS = { restaurant: 'restaurants', dish: 'dishes', guide: 'guides' };
+  var FOOD_IMAGE_OVERRIDES = {
+    restaurant: {
+      /* 按菜系与场景重新编排现有素材；每个条目使用唯一图片路径。 */
+      r1: 'assets/food/restaurants/r16.jpg',
+      r2: 'assets/food/restaurants/r18.jpg',
+      r3: 'assets/food/xiangcai.jpg',
+      r4: 'assets/food/restaurants/r24.jpg',
+      r5: 'assets/food/restaurants/r3.jpg',
+      r6: 'assets/food/restaurants/r6.jpg',
+      r7: 'assets/food/restaurants/r27.jpg',
+      r8: 'assets/food/restaurants/r8.jpg',
+      r9: 'assets/food/restaurants/r31.jpg',
+      r10: 'assets/food/restaurants/r14.jpg',
+      r11: 'assets/food/restaurants/r1.jpg',
+      r12: 'assets/food/restaurants/r12.jpg',
+      r13: 'assets/food/xiaochi.jpg',
+      r14: 'assets/food/restaurants/r10.jpg',
+      r15: 'assets/food/restaurants/r15.jpg',
+      r16: 'assets/food/chuancai.jpg',
+      r17: 'assets/food/restaurants/r2.jpg',
+      r18: 'assets/food/restaurants/r5.jpg',
+      r19: 'assets/food/restaurants/r20.jpg',
+      r20: 'assets/food/restaurants/r19.jpg',
+      r21: 'assets/food/restaurants/r21.jpg',
+      r22: 'assets/food/restaurants/r22.jpg',
+      r23: 'assets/food/restaurants/r23.jpg',
+      r24: 'assets/food/restaurants/r4.jpg',
+      r25: 'assets/food/restaurants/r25.jpg',
+      r26: 'assets/food/restaurants/r26.jpg',
+      r27: 'assets/food/restaurants/r28.jpg',
+      r28: 'assets/food/restaurants/r7.jpg',
+      r29: 'assets/food/restaurants/r29.jpg',
+      r30: 'assets/food/restaurants/r30.jpg',
+      r31: 'assets/food/restaurants/r9.jpg',
+      r32: 'assets/food/restaurants/r32.jpg',
+      r33: 'assets/food/restaurants/r33.jpg',
+      r34: 'assets/food/restaurants/r11.jpg'
+    },
+    dish: {
+      /* d36 原文件是商场外景，改用含火锅与牛肉片的分类素材。 */
+      d36: 'assets/food/huoguo.jpg'
+    },
+    guide: {
+      g6: 'assets/food/restaurants/r17.jpg',
+      g7: 'assets/food/kafei.jpg'
+    }
+  };
+  function localFoodImage(type, id) {
+    var override = FOOD_IMAGE_OVERRIDES[type] && FOOD_IMAGE_OVERRIDES[type][id];
+    if (override) return override;
+    var dir = FOOD_IMAGE_DIRS[type];
+    return dir && id ? 'assets/food/' + dir + '/' + id + '.jpg' : '';
+  }
+  function bindLocalFoodImages() {
+    var s = window.store;
+    if (!s) return;
+    (s.restaurants || []).forEach(function (item) { item.image = localFoodImage('restaurant', item.id); });
+    (s.dishes || []).forEach(function (item) { item.image = localFoodImage('dish', item.id); });
+    (s.guides || []).forEach(function (item) { item.coverImage = localFoodImage('guide', item.id); });
+  }
+  window.foodMapLocalImage = localFoodImage;
+  bindLocalFoodImages();
+
+  /* 方案 A 分类入口：细线图标只负责视觉表达，不改动分类数据。 */
+  var CATEGORY_ICONS = {
+    chuancai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle><path d="M12 4v16"></path></svg>',
+    huoguo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 16h12l1-8H5l1 8z"></path><path d="M9 8V5m6 3V5"></path></svg>',
+    xiangcai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16l-2 8H6l-2-8z"></path><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>',
+    yuecai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14l-1.5 9h-11L5 11z"></path><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>',
+    riliao: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18M5 17c0-5 3-9 7-9s7 4 7 9"></path></svg>',
+    shaokao: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16M7 19V9m5 10V5m5 14V9"></path></svg>',
+    tianpin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10l-1.5-9h-7L7 21z"></path><path d="M12 12V4"></path></svg>',
+    kafei: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V8z"></path><path d="M16 9h2a2 2 0 0 1 0 4h-2"></path></svg>',
+    kuaican: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16v8H4z"></path><path d="M7 9V6m5 3V5m5 4V6"></path></svg>',
+    xiaochi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="6"></circle><path d="M12 8V4"></path></svg>'
+  };
+  function categoryIcon(id) { return CATEGORY_ICONS[id] || CATEGORY_ICONS.chuancai; }
+
   /* ---------- 封面：本地图片优先，渐变 + emoji 作为缺图兜底 ---------- */
   Vue.component('fm-cover', {
     props: { hue: { type: Number, default: 200 }, emoji: { type: String, default: '🍽️' }, image: String, alt: String, badge: String, small: Boolean },
@@ -101,6 +181,28 @@
       '</a>'
   });
 
+  /* ---------- 菜品卡片（瀑布流用：推荐菜品角标 + 价格角标） ---------- */
+  Vue.component('dish-card', {
+    props: { d: Object, reason: Object },
+    computed: {
+      s: function () { return window.store; },
+      rest: function () { return window.store.restaurantById(this.d.restaurantId); }
+    },
+    template:
+      '<a class="fr-card dish-card" :href="\'#/dishes/\' + d.id">' +
+      '  <div class="dish-cover">' +
+      '    <fm-cover :hue="d.hue" :emoji="s.categoryEmoji(rest ? rest.category : \'\')" :image="d.image" :alt="d.name"></fm-cover>' +
+      '    <span class="dish-tag">推荐菜品</span>' +
+      '    <span class="price-tag">¥{{ d.price }}</span>' +
+      '  </div>' +
+      '  <div class="card-body">' +
+      '    <div class="card-title">{{ d.name }}</div>' +
+      '    <div class="from">来自 · {{ rest ? rest.name : "" }}<template v-if="d.recommend"> · 推荐率 {{ d.recommend }}%</template></div>' +
+      '    <div class="card-foot"><fm-stars :value="d.rating"></fm-stars><fm-reason v-if="reason" :reason="reason"></fm-reason></div>' +
+      '  </div>' +
+      '</a>'
+  });
+
   /* ---------- 点评项 ---------- */
   Vue.component('review-item', {
     props: { rv: Object, showRestaurant: Boolean, canReply: Boolean },
@@ -125,7 +227,7 @@
     template:
       '<div class="review-item">' +
       '  <div class="review-head">' +
-      '    <span class="avatar">{{ author.avatar }}</span>' +
+      '    <fm-avatar :user="author" class="avatar"></fm-avatar>' +
       '    <div><div class="who">{{ author.nickname }}</div><div class="when">{{ dateText }}<template v-if="showRestaurant && rest"> · {{ rest.name }}</template></div></div>' +
       '    <fm-stars :value="rv.rating" style="margin-left:auto"></fm-stars>' +
       '  </div>' +
@@ -215,17 +317,64 @@
       '</div>'
   });
 
+  /* ---------- 头像（测试头像目录优先，用户上传的 dataURL 保留） ---------- */
+  var TEST_AVATAR_DIR = 'assets/test-avatars/';
+  var TEST_AVATAR_BY_ID = {
+    admin: 'merchant-avatar-03.jpg',
+    m1: 'merchant-avatar-01.jpg',
+    m2: 'merchant-avatar-02.jpg',
+    u1: 'user-avatar-01.jpg',
+    u4: 'user-avatar-02.jpg',
+    u7: 'user-avatar-03.jpg',
+    u10: 'user-avatar-01.jpg'
+  };
+  var TEST_USER_AVATARS = ['user-avatar-01.jpg', 'user-avatar-02.jpg', 'user-avatar-03.jpg'];
+  var TEST_MERCHANT_AVATARS = ['merchant-avatar-01.jpg', 'merchant-avatar-02.jpg', 'merchant-avatar-03.jpg'];
+  function testAvatarPath(user) {
+    var u = user || {}, named = TEST_AVATAR_BY_ID[u.id];
+    if (named) return TEST_AVATAR_DIR + named;
+    var role = u.role === 'merchant' || u.role === 'admin' ? 'merchant' : 'user';
+    var pool = role === 'merchant' ? TEST_MERCHANT_AVATARS : TEST_USER_AVATARS;
+    var key = String(u.id || u.username || u.nickname || 'default'), hash = 0;
+    for (var i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    return TEST_AVATAR_DIR + pool[hash % pool.length];
+  }
+  Vue.component('fm-avatar', {
+    props: { user: Object },
+    computed: {
+      uploadedImage: function () { var a = this.user && this.user.avatar; return typeof a === 'string' && a.indexOf('data:image') === 0 ? a : ''; },
+      imageSrc: function () { return this.uploadedImage || testAvatarPath(this.user); },
+      isImg: function () { return !!this.imageSrc; },
+      txt: function () { return this.uploadedImage ? '' : ((this.user && this.user.avatar) || '🙂'); }
+    },
+    template: '<span class="fm-avatar"><img v-if="isImg" :src="imageSrc" alt=""><template v-else>{{ txt }}</template></span>'
+  });
+
   /* ---------- 弹窗基座（Esc 关闭 + 初始聚焦，键盘可达） ---------- */
   Vue.component('fm-modal', {
     props: { wide: Boolean, title: String },
     mounted: function () {
       var self = this;
-      this._onKey = function (e) { if (e.key === 'Escape') self.$emit('close'); };
+      this._returnFocus = document.activeElement;
+      document.body.classList.add('overlay-open');
+      this._onKey = function (e) {
+        if (e.key === 'Escape') { self.$emit('close'); return; }
+        if (e.key !== 'Tab') return;
+        var nodes = self.$el.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        if (!nodes.length) { e.preventDefault(); return; }
+        var first = nodes[0], last = nodes[nodes.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      };
       document.addEventListener('keydown', this._onKey);
       var el = this.$el.querySelector('.modal');
       if (el) { el.setAttribute('tabindex', '-1'); el.focus(); }
     },
-    beforeUnmount: function () { document.removeEventListener('keydown', this._onKey); },
+    beforeUnmount: function () {
+      document.removeEventListener('keydown', this._onKey);
+      if (!document.querySelectorAll('.modal-mask').length || document.querySelectorAll('.modal-mask').length === 1) document.body.classList.remove('overlay-open');
+      if (this._returnFocus && document.contains(this._returnFocus)) this._returnFocus.focus();
+    },
     template:
       '<div class="modal-mask" @click.self="$emit(\'close\')">' +
       '  <div class="modal modal-wrap" :class="{wide: wide}" role="dialog" :aria-label="title">' +
@@ -235,15 +384,403 @@
       '</div>'
   });
 
+  /* ---------- 首页 Hero 轮播 ---------- */
+  Vue.component('hero-carousel', {
+    data: function () {
+      return {
+        current: 0, timer: null, paused: false, visible: !document.hidden, touchStartX: 0,
+        reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        slides: [
+          { title: '发现城市里的每一种好味道', desc: '从一张餐桌开始，寻找值得专程前往的美食', action: '立即探索', href: '#/restaurants', image: 'assets/food/hero/hero-699pic-salad.jpg', alt: '餐桌上摆放的彩色蔬菜沙拉' },
+          { title: '把餐厅的灯光，也收藏进城市地图', desc: '根据菜系、预算和浏览偏好推荐餐厅与菜品', action: '查看推荐', target: 'home-recommendations', image: 'assets/food/hero/hero-699pic-interior.jpg', alt: '暖色灯光下的现代餐厅空间' },
+          { title: '跟着本地食客去探店', desc: '一份烤乳鸽，也可以成为专程前往的理由', action: '浏览攻略', href: '#/guides', image: 'assets/food/hero/hero-699pic-roast.jpg', alt: '木盘上的烤乳鸽' }
+        ]
+      };
+    },
+    mounted: function () {
+      var self = this;
+      this._visibility = function () { self.visible = !document.hidden; self.restart(); };
+      document.addEventListener('visibilitychange', this._visibility);
+      this.restart();
+    },
+    beforeUnmount: function () { clearInterval(this.timer); document.removeEventListener('visibilitychange', this._visibility); },
+    methods: {
+      restart: function () {
+        clearInterval(this.timer); this.timer = null;
+        /* reduced-motion 只影响过渡和滚动方式，不阻止用户请求的自动轮换。 */
+        if (this.paused || !this.visible || this.slides.length < 2) return;
+        var self = this;
+        this.timer = setInterval(function () { self.go(self.current + 1, false); }, 4800);
+      },
+      go: function (index, manual) {
+        this.current = (index + this.slides.length) % this.slides.length;
+        if (manual !== false) this.restart();
+      },
+      pause: function () { this.paused = true; this.restart(); },
+      resume: function () { this.paused = false; this.restart(); },
+      activate: function (slide) {
+        if (slide.target) {
+          var target = document.getElementById(slide.target);
+          if (target) target.scrollIntoView({ behavior: this.reducedMotion ? 'auto' : 'smooth', block: 'start' });
+          return;
+        }
+        window.location.hash = slide.href.replace(/^#/, '');
+      },
+      keydown: function (e) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); this.go(this.current - 1); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); this.go(this.current + 1); }
+      },
+      touchStart: function (e) { this.touchStartX = e.changedTouches[0].clientX; this.pause(); },
+      touchEnd: function (e) {
+        var delta = e.changedTouches[0].clientX - this.touchStartX;
+        if (Math.abs(delta) > 45) this.go(this.current + (delta < 0 ? 1 : -1));
+        this.resume();
+      },
+      imageError: function (e) {
+        if (e.target.dataset.fallback) { e.target.style.display = 'none'; e.target.parentElement.classList.add('image-failed'); return; }
+        e.target.dataset.fallback = 'true'; e.target.src = 'assets/food/xiaochi.jpg';
+      }
+    },
+    template: `
+      <section class="hero-carousel" tabindex="0" aria-roledescription="轮播图" aria-label="FoodMap 精选内容"
+        @keydown="keydown" @mouseenter="pause" @mouseleave="resume" @focusin="pause" @focusout="resume"
+        @touchstart.passive="touchStart" @touchend.passive="touchEnd">
+        <article v-for="(slide, i) in slides" :key="slide.title" class="hero-slide" :class="{active: i === current}" :aria-hidden="i !== current">
+          <img :src="slide.image" :alt="slide.alt" :loading="i === 0 ? 'eager' : 'lazy'" @error="imageError">
+          <div class="hero-shade"></div>
+          <div class="hero-copy">
+            <p class="hero-kicker">FoodMap 城市美食指南</p>
+            <h1>{{ slide.title }}</h1>
+            <p>{{ slide.desc }}</p>
+            <button class="btn hero-action" :tabindex="i === current ? 0 : -1" @click="activate(slide)">{{ slide.action }} <span aria-hidden="true">→</span></button>
+          </div>
+        </article>
+        <button class="hero-arrow prev" aria-label="上一张" @click="go(current - 1)">‹</button>
+        <button class="hero-arrow next" aria-label="下一张" @click="go(current + 1)">›</button>
+        <div class="hero-dots" role="group" aria-label="选择轮播内容">
+          <button v-for="(slide, i) in slides" :key="i" :class="{active: i === current}" :aria-label="'第 ' + (i + 1) + ' 张：' + slide.title" :aria-current="i === current ? 'true' : null" @click="go(i)"></button>
+        </div>
+        <span class="sr-only" aria-live="polite">当前第 {{ current + 1 }} 张，共 {{ slides.length }} 张</span>
+      </section>`
+  });
+
+  Vue.component('home-discovery', {
+    computed: {
+      s: function () { return window.store; },
+      categoryIcon: function () { return categoryIcon; }
+    },
+    template: `
+      <section class="home-discovery" aria-label="美食搜索与分类">
+        <div class="home-categories" aria-label="按菜系找餐厅">
+          <a v-for="c in s.categories" :key="c.id" :href="'#/restaurants?cat=' + c.id"><span class="category-mark" aria-hidden="true" v-html="categoryIcon(c.id)"></span>{{ c.name }}</a>
+        </div>
+      </section>`
+  });
+
+  /* ---------- 编辑资料弹窗（头像 / 昵称 / 性别 / 城市，个人资料专属） ---------- */
+  Vue.component('edit-profile-dialog', {
+    data: function () {
+      var m = window.store.me() || {};
+      var p = m.profile || {};
+      return {
+        draft: {
+          avatar: m.avatar || '',
+          nickname: m.nickname || '',
+          gender: m.gender || 'unknown',
+          cityId: p.cityId || (window.store.city && window.store.city.id) || 1
+        },
+        err: '', saving: false
+      };
+    },
+    computed: {
+      s: function () { return window.store; },
+      avatarUser: function () { var m = window.store.me() || {}; return { id: m.id, role: m.role, avatar: this.draft.avatar }; }
+    },
+    methods: {
+      pickAvatar: function () { this.$refs.avatarFile.click(); },
+      onAvatar: function (e) {
+        var self = this, f = e.target.files && e.target.files[0];
+        if (!f) return;
+        if (f.size > 2 * 1024 * 1024) { this.err = '图片不能超过 2MB'; e.target.value = ''; return; }
+        var rd = new FileReader();
+        rd.onload = function () { self.draft.avatar = rd.result; };
+        rd.readAsDataURL(f);
+      },
+      save: async function () {
+        this.err = '';
+        if (!this.draft.nickname.trim()) { this.err = '昵称不能为空'; return; }
+        if (this.saving) return;
+        this.saving = true;
+        var res = await window.store.updateProfile({
+          nickname: this.draft.nickname.trim(),
+          avatar: this.draft.avatar,
+          gender: this.draft.gender,
+          profile: { cityId: this.draft.cityId }
+        });
+        this.saving = false;
+        if (!res.ok) { this.err = res.msg || '保存失败，请稍后再试'; return; }
+        window.store.toast('资料已更新');
+        this.$emit('close');
+      }
+    },
+    template: `
+      <fm-modal title="编辑资料" @close="$emit('close')">
+        <h2>编辑资料</h2><p class="modal-sub">头像、昵称、性别与所在城市</p>
+        <div class="ep-ava-row">
+          <fm-avatar :user="avatarUser" class="ep-ava"></fm-avatar>
+          <div class="ep-ava-op">
+            <b>头像</b>
+            <p class="ep-tip">支持 JPG / PNG，不超过 2MB，保存后生效</p>
+            <button class="btn btn-ghost btn-sm" type="button" @click="pickAvatar">上传头像</button>
+            <input ref="avatarFile" type="file" accept="image/*" style="display:none" @change="onAvatar">
+          </div>
+        </div>
+        <div class="field"><label for="ep-nick">昵称</label><input id="ep-nick" class="input" v-model="draft.nickname" maxlength="20" placeholder="给自己起个好听的名字"></div>
+        <div class="field"><label for="ep-gender">性别</label><select id="ep-gender" class="select" v-model="draft.gender">
+          <option value="unknown">未设置</option><option value="male">男</option><option value="female">女</option><option value="secret">保密</option>
+        </select></div>
+        <div class="field"><label for="ep-city">所在城市</label><select id="ep-city" class="select" v-model.number="draft.cityId">
+          <option v-for="c in s.cities" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select></div>
+        <div v-if="err" class="dialog-error" role="alert">{{ err }}</div>
+        <div class="modal-actions"><button class="btn btn-ghost" type="button" @click="$emit('close')">取消</button><button class="btn btn-primary" type="button" :disabled="saving" @click="save">{{ saving ? '保存中…' : '保存资料' }}</button></div>
+      </fm-modal>`
+  });
+
+  /* ---------- 美食偏好弹窗（兴趣偏好专属，仅改 profile） ---------- */
+  Vue.component('edit-prefs-dialog', {
+    data: function () {
+      var m = window.store.me() || {};
+      var p = m.profile || {};
+      return {
+        draft: {
+          cityId: p.cityId || 1,
+          districts: (p.districts && p.districts.length ? p.districts : ['wenhui']).slice(),
+          priceMin: p.priceMin != null ? p.priceMin : 30,
+          priceMax: p.priceMax != null ? p.priceMax : 100,
+          cuisines: (p.cuisines || []).slice(),
+          tastes: (p.tastes || []).slice(),
+          avoids: (p.avoids || []).slice()
+        },
+        err: '', saving: false
+      };
+    },
+    computed: { s: function () { return window.store; } },
+    methods: {
+      toggle: function (arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); },
+      save: async function () {
+        this.err = '';
+        if (this.saving) return;
+        this.saving = true;
+        var res = await window.store.updateProfile({ profile: JSON.parse(JSON.stringify(this.draft)) });
+        this.saving = false;
+        if (!res.ok) { this.err = res.msg || '保存失败，请稍后再试'; return; }
+        window.store.toast('偏好已更新，推荐将随之调整');
+        this.$emit('close');
+      }
+    },
+    template: `
+      <fm-modal title="编辑美食偏好" @close="$emit('close')">
+        <h2>编辑美食偏好</h2><p class="modal-sub">完善偏好，让推荐更贴合你的口味</p>
+        <div class="ep-sec">喜欢的菜系</div>
+        <div class="field"><div class="tag-picker">
+          <button v-for="c in s.categories" :key="c.id" type="button" class="tag-opt" :class="{on: draft.cuisines.indexOf(c.id) >= 0}" @click="toggle(draft.cuisines, c.id)">{{ c.emoji }} {{ c.name }}</button></div></div>
+        <div class="ep-sec">口味</div>
+        <div class="field"><div class="tag-picker">
+          <button v-for="t in s.tags.taste" :key="t" type="button" class="tag-opt" :class="{on: draft.tastes.indexOf(t) >= 0}" @click="toggle(draft.tastes, t)">{{ t }}</button></div></div>
+        <div class="ep-sec">人均区间</div>
+        <div class="field"><div style="display:flex;gap:10px;align-items:center">
+          <input class="input" style="width:110px" type="number" v-model.number="draft.priceMin">
+          <span>~</span><input class="input" style="width:110px" type="number" v-model.number="draft.priceMax"></div></div>
+        <div class="ep-sec">常驻商圈</div>
+        <div class="field"><select class="select" style="max-width:240px" v-model="draft.districts[0]">
+          <option v-for="d in s.districts" :key="d.id" :value="d.id">{{ d.name }}</option></select></div>
+        <div class="ep-sec">忌口 / 过敏原</div>
+        <div class="field"><div class="tag-picker">
+          <button v-for="a in s.tags.avoid" :key="a" type="button" class="tag-opt" :class="{on: draft.avoids.indexOf(a) >= 0}" @click="toggle(draft.avoids, a)">{{ a }}</button></div></div>
+        <div v-if="err" class="dialog-error" role="alert">{{ err }}</div>
+        <div class="modal-actions"><button class="btn btn-ghost" type="button" @click="$emit('close')">取消</button><button class="btn btn-primary" type="button" :disabled="saving" @click="save">{{ saving ? '保存中…' : '保存偏好' }}</button></div>
+      </fm-modal>`
+  });
+
+  /* ---------- 账号安全弹窗（仅修改密码） ---------- */
+  Vue.component('change-password-dialog', {
+    data: function () {
+      return {
+        pwd: { currentPassword: '', newPassword: '', confirmPassword: '' },
+        show: { current: false, next: false, confirm: false },
+        pwdErr: '', pwdSaving: false
+      };
+    },
+    computed: { s: function () { return window.store; } },
+    methods: {
+      submitPwd: async function () {
+        this.pwdErr = '';
+        var f = this.pwd;
+        if (!f.currentPassword) { this.pwdErr = '请输入当前密码'; return; }
+        if (f.newPassword.length < 6) { this.pwdErr = '新密码至少 6 位'; return; }
+        if (f.newPassword === f.currentPassword) { this.pwdErr = '新密码不能与当前密码相同'; return; }
+        if (f.newPassword !== f.confirmPassword) { this.pwdErr = '两次输入的新密码不一致'; return; }
+        if (this.pwdSaving) return;
+        this.pwdSaving = true;
+        var res = await window.store.changePassword(f.currentPassword, f.newPassword);
+        this.pwdSaving = false;
+        if (!res.ok) { this.pwdErr = res.msg || '修改失败，请稍后再试'; return; }
+        window.store.toast('密码修改成功，请使用新密码重新登录');
+        this.$emit('close');
+        window.store.ui.loginMode = 'login';
+        window.store.ui.showLogin = true;
+      }
+    },
+    template: `
+      <fm-modal title="修改密码" @close="$emit('close')">
+        <h2>修改密码</h2><p class="modal-sub">定期更换密码可提升账号安全性</p>
+        <div class="ep-sec">账号安全 · 修改密码</div>
+        <div class="field"><label for="cp-cur">当前密码</label><div class="password-input"><input id="cp-cur" class="input" :type="show.current ? 'text' : 'password'" autocomplete="current-password" v-model="pwd.currentPassword"><button type="button" :aria-label="show.current ? '隐藏当前密码' : '显示当前密码'" @click="show.current=!show.current">{{ show.current ? '隐藏' : '显示' }}</button></div></div>
+        <div class="field"><label for="cp-new">新密码</label><div class="password-input"><input id="cp-new" class="input" :type="show.next ? 'text' : 'password'" autocomplete="new-password" v-model="pwd.newPassword"><button type="button" :aria-label="show.next ? '隐藏新密码' : '显示新密码'" @click="show.next=!show.next">{{ show.next ? '隐藏' : '显示' }}</button></div></div>
+        <div class="field"><label for="cp-cfm">确认新密码</label><div class="password-input"><input id="cp-cfm" class="input" :type="show.confirm ? 'text' : 'password'" autocomplete="new-password" v-model="pwd.confirmPassword" @keyup.enter="submitPwd"><button type="button" :aria-label="show.confirm ? '隐藏确认密码' : '显示确认密码'" @click="show.confirm=!show.confirm">{{ show.confirm ? '隐藏' : '显示' }}</button></div></div>
+        <div v-if="pwdErr" class="dialog-error" role="alert">{{ pwdErr }}</div>
+        <div class="modal-actions"><button class="btn btn-ghost" type="button" @click="$emit('close')">取消</button><button class="btn btn-primary" type="button" :disabled="pwdSaving" @click="submitPwd">{{ pwdSaving ? '修改中…' : '确认修改密码' }}</button></div>
+      </fm-modal>`
+  });
+
+  /* ---------- 顶部导航：桌面与移动端共享 navLinks ---------- */
+  Vue.component('header-navigation', {
+    props: ['navLinks', 'currentFull', 'brandHref', 'avatarHref'],
+    data: function () { return { moreOpen: false, userOpen: false, drawerOpen: false, scrolled: false, aboutOpen: false, annOpen: false, keyword: '' }; },
+    computed: {
+      s: function () { return window.store; },
+      me: function () { return window.store.me(); },
+      isStaff: function () { var m = this.me; return !!m && (m.role === 'merchant' || m.role === 'admin'); },
+      isFront: function () { return this.navLinks && this.navLinks.some(function (x) { return x.path === '/'; }); },
+      unreadAnnouncements: function () { return window.store.publishedAnnouncements().length > 0; },
+      latestAnns: function () { return window.store.publishedAnnouncements().slice(0, 3); },
+      drawerLinks: function () {
+        if (!this.isFront) return this.navLinks || [];
+        return (this.navLinks || []).concat([
+          { action: 'merchant', label: '商家入驻', icon: '◇' }
+        ]);
+      }
+    },
+    watch: {
+      currentFull: function () { this.closeMenus(); this.closeDrawer(); }
+    },
+    mounted: function () {
+      var self = this;
+      this._outside = function (e) { var popover = e.target.closest ? e.target.closest('.nav-popover') : null; if (!popover) self.closeMenus(); };
+      this._key = function (e) { if (e.key === 'Escape') { self.closeMenus(); self.closeDrawer(); } };
+      this._scroll = function () { self.scrolled = window.scrollY > 8; };
+      document.addEventListener('click', this._outside);
+      document.addEventListener('keydown', this._key);
+      window.addEventListener('scroll', this._scroll, { passive: true }); this._scroll();
+    },
+    beforeUnmount: function () {
+      document.removeEventListener('click', this._outside); document.removeEventListener('keydown', this._key); window.removeEventListener('scroll', this._scroll);
+      document.body.classList.remove('overlay-open');
+    },
+    methods: {
+      isActive: function (path) {
+        var cur = (this.currentFull || '/').split('?')[0];
+        if (path === '/') return cur === '/' || cur === '';
+        if (path === '/merchant' || path === '/admin') return cur === path;
+        return cur === path || cur.indexOf(path + '/') === 0;
+      },
+      closeMenus: function () { this.moreOpen = false; this.userOpen = false; this.annOpen = false; },
+      toggleMore: function () { this.userOpen = false; this.annOpen = false; this.moreOpen = !this.moreOpen; },
+      toggleUser: function () { this.moreOpen = false; this.annOpen = false; this.userOpen = !this.userOpen; },
+      focusFirst: function (refName) { var self = this; this.$nextTick(function () { var box = self.$refs[refName]; var item = box && box.querySelector('[role="menuitem"]'); if (item) item.focus(); }); },
+      openMoreByKeyboard: function (e) { if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.moreOpen = true; this.focusFirst('moreMenu'); } },
+      openUserByKeyboard: function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); this.userOpen = true; this.focusFirst('userMenu'); } },
+      search: function () { var q = this.keyword.trim(); this.closeMenus(); window.location.hash = '/search?q=' + encodeURIComponent(q); },
+      navigate: function (item, e) {
+        if (item.action === 'merchant') { e && e.preventDefault(); this.closeDrawer(); this.closeMenus(); if (!this.s.requireLogin()) return; this.s.ui.showMerchantApply = true; return; }
+        if (item.path === '/publish' && !this.s.isLoggedIn()) { e.preventDefault(); this.closeDrawer(); this.s.ui.returnTo = '/publish'; this.s.requireLogin(); return; }
+        this.closeDrawer(); this.closeMenus();
+      },
+      closeDrawer: function () { this.drawerOpen = false; document.body.classList.remove('overlay-open'); },
+      toggleDrawer: function () { this.drawerOpen = !this.drawerOpen; document.body.classList.toggle('overlay-open', this.drawerOpen); this.closeMenus(); },
+      openLogin: function () { this.closeDrawer(); this.closeMenus(); this.s.ui.loginMode = 'login'; this.s.ui.returnTo = null; this.s.ui.showLogin = true; },
+      logout: function () { this.closeMenus(); this.s.logout(); },
+      about: function () { this.closeMenus(); this.aboutOpen = true; },
+      toggleAnn: function () { var v = !this.annOpen; this.closeMenus(); this.annOpen = v; },
+      annDate: function (a) { return new Date(a.publishAt || a.createdAt).toLocaleDateString('zh-CN'); },
+      annTypeName: function (t) { return window.store.announcementType(t); }
+    },
+    template: `
+      <header class="topbar" :class="{'is-scrolled': scrolled}">
+        <div class="topbar-inner">
+          <a class="brand" :href="brandHref" aria-label="FoodMap 首页" @click="closeDrawer">
+            <span class="brand-logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span class="brand-name">FoodMap</span>
+          </a>
+          <nav class="nav-desktop" aria-label="主导航">
+            <a v-for="l in navLinks" :key="l.path" :href="'#' + l.path" class="nav-link" :class="{active: isActive(l.path)}" :aria-current="isActive(l.path) ? 'page' : null" @click="navigate(l, $event)">{{ l.label }}</a>
+          </nav>
+          <div class="topbar-right">
+            <form v-if="!isStaff" class="nav-search" @submit.prevent="search">
+              <label class="sr-only" for="nav-search-input">搜索餐厅、菜品或攻略</label>
+              <span class="nav-search-icon" aria-hidden="true">⌕</span>
+              <input id="nav-search-input" v-model="keyword" placeholder="搜索餐厅、菜品或攻略" autocomplete="off">
+              <button type="submit">搜索</button>
+            </form>
+            <div v-if="isFront" class="nav-popover desktop-action">
+              <button class="text-icon-button" aria-haspopup="menu" :aria-expanded="moreOpen" @click="toggleMore" @keydown="openMoreByKeyboard"><span aria-hidden="true">•••</span><span>更多</span></button>
+              <div v-if="moreOpen" ref="moreMenu" class="dropdown-menu more-menu" role="menu">
+                <button role="menuitem" @click="navigate({action:'merchant'}, $event)"><span aria-hidden="true">◇</span><span>商家入驻</span></button>
+                <button role="menuitem" @click="about"><span aria-hidden="true">ⓘ</span><span>关于 FoodMap</span></button>
+              </div>
+            </div>
+            <div class="nav-popover bell-popover">
+              <button class="icon-button bell-button" aria-label="公告中心" title="公告中心" :aria-expanded="annOpen" @click="toggleAnn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><i v-if="unreadAnnouncements" class="notice-dot" aria-label="有公告"></i></button>
+              <div v-if="annOpen" class="ann-panel" role="menu" aria-label="站内公告">
+                <div class="ann-panel-hd"><b>站内公告</b><a href="#/announcements" @click="annOpen=false">更多公告</a></div>
+                <div class="ann-pop-list">
+                  <a v-for="a in latestAnns" :key="a.id" class="ann-pop-item" :href="'#/announcements?open=' + encodeURIComponent(a.id)" @click="annOpen=false">
+                    <span class="announcement-type" :class="'type-' + a.type">{{ annTypeName(a.type) }}</span>
+                    <span class="tx"><b>{{ a.title }}</b><small>{{ annDate(a) }}</small></span>
+                  </a>
+                  <div v-if="!latestAnns.length" class="ann-empty">暂无公告</div>
+                </div>
+              </div>
+            </div>
+            <div v-if="me && !isStaff" class="nav-popover account-popover">
+              <button class="avatar-chip" aria-haspopup="menu" :aria-expanded="userOpen" @click="toggleUser" @keydown="openUserByKeyboard"><fm-avatar :user="me" class="avatar"></fm-avatar><span class="nickname">{{ me.nickname }}</span><span class="desktop-action chevron" aria-hidden="true">⌄</span></button>
+              <div v-if="userOpen" ref="userMenu" class="dropdown-menu user-menu" role="menu">
+                <a :href="avatarHref" role="menuitem" @click="closeMenus"><span aria-hidden="true">○</span><span>个人中心</span></a>
+                <button role="menuitem" @click="logout"><span aria-hidden="true">↪</span><span>退出登录</span></button>
+              </div>
+            </div>
+            <button v-else-if="isStaff" class="btn btn-primary login-button" @click="logout">退出登录</button>
+            <button v-else class="btn btn-primary login-button" @click="openLogin">登录 / 注册</button>
+            <button class="icon-button hamburger" :aria-expanded="drawerOpen" aria-controls="mobile-navigation" aria-label="打开导航菜单" @click="toggleDrawer"><span aria-hidden="true">☰</span></button>
+          </div>
+        </div>
+        <transition name="fade"><div v-if="drawerOpen" class="drawer-mask" @click="closeDrawer"></div></transition>
+        <transition name="slide"><aside v-if="drawerOpen" id="mobile-navigation" class="drawer" role="dialog" aria-modal="true" aria-label="移动端导航">
+          <div class="drawer-head"><b>导航</b><button class="icon-button" aria-label="关闭导航菜单" @click="closeDrawer">×</button></div>
+          <nav aria-label="移动端导航">
+            <a v-for="l in drawerLinks" :key="l.path || l.action" :href="l.path ? '#' + l.path : '#/'" class="drawer-link" :class="{active: l.path && isActive(l.path)}" :aria-current="l.path && isActive(l.path) ? 'page' : null" @click="navigate(l, $event)"><span v-if="l.icon" aria-hidden="true">{{ l.icon }}</span>{{ l.label }}</a>
+          </nav>
+        </aside></transition>
+        <fm-modal v-if="aboutOpen" title="关于 FoodMap" @close="aboutOpen=false"><h2>关于 FoodMap</h2><p class="modal-sub about-copy">FoodMap 帮你发现城市餐厅、真实菜品评价与本地食客攻略，让每一次用餐选择更有依据。</p><button class="btn btn-primary btn-block" @click="aboutOpen=false">知道了</button></fm-modal>
+      </header>`
+  });
+
   /* ---------- 登录 / 注册弹窗（注册含兴趣偏好首登引导，FR-U03） ---------- */
   Vue.component('login-modal', {
     props: { mode: { type: String, default: 'login' } },
     data: function () {
       return {
         tab: this.mode, err: '', loggingIn: false,
-        loginForm: { username: 'user1', password: '123456' },
+        loginForm: { username: '辣味小雯', password: '123456' },
         reg: { username: '', password: '', nickname: '', cuisines: [], tastes: [], priceMin: 30, priceMax: 100, district: 'wenhui', avoids: [] },
-        demoUsers: ['user1', 'user2', 'user3', 'user4', 'merchant1', 'admin']
+        demoUsers: [
+          { username: 'user1', label: '辣味小雯', note: '重辣党' },
+          { username: 'user2', label: '清蒸阿岚', note: '清淡粤鲜' },
+          { username: 'user3', label: '甜品喵喵', note: '甜品咖啡' },
+          { username: 'user4', label: '干饭小赵', note: '低价快餐' },
+          { username: 'merchant1', label: '巷里川味馆店主', note: '商家工作台' },
+          { username: 'admin', label: '平台管理员', note: '管理后台' }
+        ]
       };
     },
     computed: {
@@ -255,12 +792,14 @@
         if (this.loggingIn) return;
         this.loggingIn = true; this.err = '';
         try {
-          var res = await Promise.resolve(window.store.login(this.loginForm.username.trim(), this.loginForm.password));
+          var entered = this.loginForm.username.trim();
+          var demo = this.demoUsers.find(function (item) { return item.label === entered || item.username === entered; });
+          var res = await Promise.resolve(window.store.login(demo ? demo.username : entered, this.loginForm.password));
           this.err = res.ok ? '' : res.msg;
         } finally { this.loggingIn = false; }
       },
       quickLogin: function (u) {
-        this.loginForm.username = u; this.loginForm.password = '123456';
+        this.loginForm.username = u.label; this.loginForm.password = '123456';
         this.doLogin();
       },
       toggle: function (arr, v) {
@@ -295,11 +834,11 @@
       '    <div class="field"><label for="lg-p">密码</label><input id="lg-p" class="input" type="password" v-model="loginForm.password" @keyup.enter="doLogin"></div>' +
       '    <div v-if="err" class="field err" role="alert">{{ err }}</div>' +
       '    <button class="btn btn-primary btn-block" :disabled="loggingIn" @click="doLogin">{{ loggingIn ? "登录中…" : "登 录" }}</button>' +
-      '    <div class="field" style="margin-top:14px"><label>演示账号一键登录（密码均为 123456）</label>' +
+      '    <div class="field" style="margin-top:14px"><label>快速登录（密码均为 123456）</label>' +
       '      <div class="tag-picker">' +
-      '        <button v-for="u in demoUsers" :key="u" class="tag-opt" @click="quickLogin(u)">{{ u }}</button>' +
+      '        <button v-for="u in demoUsers" :key="u.username" class="tag-opt" @click="quickLogin(u)">{{ u.label }}</button>' +
       '      </div>' +
-      '      <p class="modal-sub" style="margin:8px 0 0">user1=重辣党 / user2=清淡粤鲜 / user3=甜品咖啡 / user4=低价快餐；merchant1/2 与 admin 登录后直达各自后台</p>' +
+      '      <p class="modal-sub" style="margin:8px 0 0">食客账号按口味偏好区分；店主账号进入商家工作台，平台管理员进入管理后台。</p>' +
       '    </div>' +
       '  </div>' +
 

@@ -10,6 +10,7 @@
 
   /* ---------- 城市 / 商圈（含坐标，用于 Haversine 距离分） ---------- */
   var CITY = { id: 1, name: '杭州市' };
+  var CITIES = [CITY];
   var DISTRICTS = [
     { id: 'wenhui', name: '文汇路商圈', lng: 119.915, lat: 30.296 },
     { id: 'daxue', name: '大学城商圈', lng: 119.945, lat: 30.312 },
@@ -336,7 +337,7 @@
 
   // 导出到全局
   window.DB = {
-    CITY: CITY, DISTRICTS: DISTRICTS, CATEGORIES: CATEGORIES, TAGS: TAGS,
+    CITY: CITY, CITIES: CITIES, DISTRICTS: DISTRICTS, CATEGORIES: CATEGORIES, TAGS: TAGS,
     USERS: USERS, MERCHANTS: MERCHANTS, RESTAURANTS: RESTAURANTS, DISHES: DISHES,
     REVIEWS: REVIEWS, GUIDES: GUIDES, PROMOTIONS: PROMOTIONS, ANNOUNCEMENTS: ANNOUNCEMENTS,
     BEHAVIORS: BEHAVIORS, USER_STATE: USER_STATE,

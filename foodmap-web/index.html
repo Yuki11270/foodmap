@@ -8,48 +8,7 @@
 </head>
 <body>
 <div id="app">
-  <!-- 顶栏 -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" :href="brandHref" @click="closeDrawer">
-        <span class="brand-logo">🍜</span>
-        <span class="brand-name">FoodMap</span>
-      </a>
-      <nav class="nav-desktop" aria-label="主导航">
-        <a v-for="l in navLinks" :key="l.path" :href="'#'+l.path"
-           :class="['nav-link', {active: isActive(l.path)}]">{{ l.label }}</a>
-      </nav>
-      <div class="topbar-right">
-        <template v-if="store.me()">
-          <a :href="avatarHref" class="avatar-chip" :title="store.me().nickname">
-            <span class="avatar">{{ store.me().avatar }}</span>
-            <span class="nickname">{{ store.me().nickname }}</span>
-          </a>
-          <button class="btn btn-ghost btn-sm" @click="logout">退出</button>
-        </template>
-        <button v-else class="btn btn-primary btn-sm" @click="openLogin('login')">登录 / 注册</button>
-        <button class="hamburger" :aria-expanded="drawerOpen" aria-label="打开菜单" @click="drawerOpen=!drawerOpen">
-          <span></span><span></span><span></span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- 移动端抽屉导航 -->
-  <transition name="fade">
-    <div v-if="drawerOpen" class="drawer-mask" @click="closeDrawer"></div>
-  </transition>
-  <transition name="slide">
-    <aside v-if="drawerOpen" class="drawer" role="dialog" aria-label="菜单">
-      <nav aria-label="移动端导航">
-        <a v-for="l in navLinks" :key="l.path" :href="'#'+l.path"
-           :class="['drawer-link', {active: isActive(l.path)}]" @click="closeDrawer">{{ l.label }}</a>
-      </nav>
-      <div class="drawer-footer" v-if="!store.me()">
-        <button class="btn btn-primary btn-block" @click="closeDrawer();openLogin('login')">登录 / 注册</button>
-      </div>
-    </aside>
-  </transition>
+  <header-navigation :nav-links="navLinks" :current-full="route.full" :brand-href="brandHref" :avatar-href="avatarHref"></header-navigation>
 
   <!-- 主内容 -->
   <main class="page" :key="route.full">

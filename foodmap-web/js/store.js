@@ -37,6 +37,7 @@
     categories: DB.CATEGORIES,
     tags: DB.TAGS,
     city: DB.CITY,
+    cities: DB.CITIES,
 
     ui: { showLogin: false, loginMode: 'login', returnTo: null, showMerchantApply: false, toast: null },
 
@@ -104,6 +105,7 @@
       var user = {
         id: id, username: payload.username, password: payload.password,
         nickname: payload.nickname || payload.username, avatar: '🙂', role: 'user', status: 'active',
+        gender: 'unknown', handle: 'fm_' + Math.random().toString(36).slice(2, 8),
         profile: {
           cityId: 1, districts: [payload.district || 'wenhui'],
           priceMin: payload.priceMin, priceMax: payload.priceMax,
@@ -136,7 +138,12 @@
       if (!m) return Promise.resolve({ ok: false, msg: '请先登录' });
       if (patch.nickname != null) m.nickname = patch.nickname;
       if (patch.avatar != null) m.avatar = patch.avatar;
-      if (patch.profile != null) m.profile = JSON.parse(JSON.stringify(patch.profile));
+      if (patch.gender != null) m.gender = patch.gender;
+      if (patch.profile != null) {
+        if (!m.profile) m.profile = {};
+        var p = patch.profile;
+        for (var k in p) { if (Object.prototype.hasOwnProperty.call(p, k)) m.profile[k] = p[k]; }
+      }
       if (!(window.FoodMapApi && window.FoodMapApi.online)) {
         if (patch.profile != null) notifyRecommendationsChanged('profile');
         return Promise.resolve({ ok: true, user: m });
@@ -386,12 +393,24 @@
     dishById: function (id) { return this.dishes.find(function (d) { return d.id === id; }); },
     guideById: function (id) { return this.guides.find(function (g) { return g.id === id; }); },
     userById: function (id) { return this.users.find(function (u) { return u.id === id; }); },
+    /* 对外展示的用户名：优先用户自带 handle，否则由 id 确定性生成（避免暴露登录名 user1 等） */
+    handleOf: function (u) {
+      if (!u) return '';
+      if (u.handle) return u.handle;
+      var s = String(u.id || u.username || 'x'), h = 5381;
+      for (var i = 0; i < s.length; i++) h = (((h << 5) + h) + s.charCodeAt(i)) >>> 0;
+      return 'fm_' + h.toString(36);
+    },
     categoryById: function (id) { return this.categories.find(function (c) { return c.id === id; }); },
     categoryName: function (id) { var c = this.categoryById(id); return c ? c.name : id; },
     categoryEmoji: function (id) { var c = this.categoryById(id); return c ? c.emoji : '🍽️'; },
     districtName: function (id) {
       var d = this.districts.find(function (x) { return x.id === id; });
       return d ? d.name : id;
+    },
+    cityById: function (id) {
+      var c = this.cities.find(function (x) { return x.id === id; });
+      return c || null;
     },
     dishesOf: function (rid) {
       return this.dishes.filter(function (d) { return d.restaurantId === rid && d.status === 'on'; });

@@ -93,17 +93,17 @@ async function main() {
     store.toggleLikeReview(rv.id);
     ok('再次点击为取消（状态唯一）', rv.likeCount === c0 && !store.isLiked('review', rv.id));
 
-    // 限领：p2 每人限 2 张
+    // 限领：p2 每人限 2 张（claimPromotion 为 async，需 await 取真实布尔值）
     const p2 = store.promotions.find(x => x.id === 'p2');
     const cl0 = p2.claimed;
-    ok('第 1 次领取成功', store.claimPromotion('p2'));
-    ok('第 2 次领取成功', store.claimPromotion('p2'));
+    ok('第 1 次领取成功', await store.claimPromotion('p2'));
+    ok('第 2 次领取成功', await store.claimPromotion('p2'));
     const cl2 = p2.claimed;
-    ok('第 3 次被限领拦截', !store.claimPromotion('p2') && p2.claimed === cl2);
+    ok('第 3 次被限领拦截', !(await store.claimPromotion('p2')) && p2.claimed === cl2);
     const p3 = store.promotions.find(x => x.id === 'p3');
-    ok('p3 首次领取成功', store.claimPromotion('p3'));
+    ok('p3 首次领取成功', await store.claimPromotion('p3'));
     const p3c = p3.claimed;
-    ok('p3 超限被拒', !store.claimPromotion('p3') && p3.claimed === p3c);
+    ok('p3 超限被拒', !(await store.claimPromotion('p3')) && p3.claimed === p3c);
     ok('p2 库存扣减=2', cl2 === cl0 + 2);
     logout();
   }
@@ -189,7 +189,7 @@ async function main() {
     login('user1'); // 无 p4 领取记录
     const p4 = store.promotions.find(x => x.id === 'p4');
     ok('赠品券类型为 GIFT', p4.type === 'GIFT');
-    ok('赠品券可领取', store.claimPromotion('p4'));
+    ok('赠品券可领取', await store.claimPromotion('p4'));
     logout();
   }
 
@@ -214,7 +214,8 @@ async function main() {
     ok('表格横滚容器 .tbl-wrap', css.indexOf('.tbl-wrap') >= 0);
     ok('榜单三列 .rank-cols', css.indexOf('.rank-cols') >= 0);
     const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-    ok('汉堡按钮存在', html.indexOf('hamburger') >= 0);
+    const comp = fs.readFileSync(path.join(__dirname, 'js', 'components.js'), 'utf8');
+    ok('汉堡按钮存在', html.indexOf('hamburger') >= 0 || comp.indexOf('hamburger') >= 0);
   }
 
   console.log('== 推荐算法基础（§7.2/§7.3） ==');

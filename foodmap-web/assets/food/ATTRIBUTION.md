@@ -98,6 +98,16 @@ The application stores local, cropped copies of the following photographs from W
 | `dishes/d47.jpg` | [Yonezawa beef sukiyaki at pension in Yonezawa Ski Resort.jpg](https://commons.wikimedia.org/wiki/File:Yonezawa_beef_sukiyaki_at_pension_in_Yonezawa_Ski_Resort.jpg) | Wikimedia Commons contributor | See source page |
 | `dishes/d48.jpg` | [Chirashi-zushi.jpg](https://commons.wikimedia.org/wiki/File:Chirashi-zushi.jpg) | Wikimedia Commons contributor | See source page |
 | `dishes/d49.jpg` | [Miso cod (5442185342).jpg](https://commons.wikimedia.org/wiki/File:Miso_cod_(5442185342).jpg) | Wikimedia Commons contributor | See source page |
+
+## Carousel preview assets
+
+The homepage carousel also includes three locally stored preview images collected from the 699pic restaurant image results page. The downloaded previews retain the source watermark and are recorded here for traceability. Confirm the 699pic usage/license terms before publishing the application outside the graduation-project preview.
+
+| Local file | 699pic source page | Note |
+| --- | --- | --- |
+| `hero/hero-699pic-salad.jpg` | [餐厅台面上摆好的蔬菜沙拉](https://699pic.com/tupian-701474414.html) | 699pic preview image; watermark retained |
+| `hero/hero-699pic-interior.jpg` | [现代风格时尚整洁餐厅内部环境](https://699pic.com/tupian-701452307.html) | 699pic preview image; watermark retained |
+| `hero/hero-699pic-roast.jpg` | [木质托盘上摆放着诱人的烤乳鸽](https://699pic.com/tupian-701495735.html) | 699pic preview image; watermark retained |
 | `dishes/d50.jpg` | [Beef Kebab.jpg](https://commons.wikimedia.org/wiki/File:Beef_Kebab.jpg) | Wikimedia Commons contributor | See source page |
 | `dishes/d51.jpg` | [锡纸花甲粉](https://www.xiachufang.com/recipe/103932806/) | Wikimedia Commons contributor | See source page |
 | `dishes/d52.jpg` | [Lamb kebabs on tamarisk skewers at Gülhan Restaurant, Beijing (20210402165920).jpg](https://commons.wikimedia.org/wiki/File:Lamb_kebabs_on_tamarisk_skewers_at_G%C3%BClhan_Restaurant,_Beijing_(20210402165920).jpg) | Wikimedia Commons contributor | See source page |

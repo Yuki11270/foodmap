@@ -92,9 +92,8 @@
   var USER_NAV = [
     { path: '/', label: '首页' },
     { path: '/restaurants', label: '找餐厅' },
-    { path: '/guides', label: '攻略' },
-    { path: '/publish', label: '发布' },
-    { path: '/announcements', label: '公告' }
+    { path: '/guides', label: '美食攻略' },
+    { path: '/publish', label: '发布' }
   ];
   var MERCHANT_NAV = [
     { path: '/merchant', label: '经营总览' },
@@ -114,8 +113,7 @@
     data: function () {
       return {
         store: window.store,
-        route: { full: '/', comp: Pages.Home, props: {} },
-        drawerOpen: false
+        route: { full: '/', comp: Pages.Home, props: {} }
       };
     },
     computed: {
@@ -142,7 +140,6 @@
     methods: {
       sync: function () {
         this.route = resolve();
-        this.drawerOpen = false;
         window.scrollTo(0, 0);
       },
       isActive: function (p) {
@@ -152,7 +149,6 @@
         if (p === '/merchant' || p === '/admin') return cur === p;
         return cur === p || cur.indexOf(p + '/') === 0;
       },
-      closeDrawer: function () { this.drawerOpen = false; },
       openLogin: function (mode) {
         this.store.ui.loginMode = mode || 'login';
         this.store.ui.returnTo = null;
@@ -167,7 +163,12 @@
     created: function () {
       var self = this;
       window.addEventListener('hashchange', this.sync);
+      window.addEventListener('foodmap:user-changed', this.sync);
       this.sync();
+    },
+    beforeUnmount: function () {
+      window.removeEventListener('hashchange', this.sync);
+      window.removeEventListener('foodmap:user-changed', this.sync);
     }
   });
 
@@ -182,6 +183,9 @@
   var boot = window.FoodMapApi ? window.FoodMapApi.ready : Promise.resolve(null);
   boot.then(function (snapshot) {
     if (snapshot && window.FoodMapApi) window.FoodMapApi.hydrate(snapshot);
+    app.mount('#app');
+  }).catch(function (e) {
+    console.warn('初始化失败，使用离线模式继续渲染：', e && e.message);
     app.mount('#app');
   });
 

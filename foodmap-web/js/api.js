@@ -49,12 +49,12 @@
       catch (e) { accessToken = refreshToken = null; localStorage.removeItem('foodmap.accessToken'); localStorage.removeItem('foodmap.refreshToken'); }
     }
     return snapshot;
-  }).catch(function (e) { console.warn('FoodMap API 不可用，使用内置演示数据：', e.message); return null; }) : Promise.resolve(null);
+  }).catch(function (e) { online = false; console.warn('FoodMap API 不可用，使用内置演示数据：', e.message); return null; }) : Promise.resolve(null);
   window.FoodMapApi = {
-    online: online, ready: ready, request: request, hydrate: hydrate,
+    get online() { return online; }, ready: ready, request: request, hydrate: hydrate,
     login: async function (username, password) { var d = await request('/auth/login', { method: 'POST', body: JSON.stringify({ username: username, password: password }) }); saveTokens(d); return d; },
     register: async function (payload) { var d = await request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }); saveTokens(d); return d; },
-    logout: function () { accessToken = refreshToken = null; localStorage.removeItem('foodmap.accessToken'); localStorage.removeItem('foodmap.refreshToken'); },
+    logout: function () { accessToken = refreshToken = null; try { localStorage.removeItem('foodmap.accessToken'); localStorage.removeItem('foodmap.refreshToken'); } catch (e) { /* file:// 或隐私模式下 localStorage 不可用，忽略 */ } },
     recommendHome: function () { return request('/recommendations/home'); },
     changePassword: function (currentPassword, newPassword) { return request('/users/me/password', { method: 'PUT', body: JSON.stringify({ currentPassword: currentPassword, newPassword: newPassword }) }); },
     redeemCoupon: function (code) { return request('/merchant/coupons/redeem', { method: 'POST', body: JSON.stringify({ code: code }) }); },
