@@ -149,7 +149,7 @@ public class RecommendationService {
             if(!uid.equals(b.path("userId").asText()))continue;
             String action=b.path("action").asText();
             if("favorite".equals(action)||"checkin".equals(action))continue;
-            double w=switch(action){case"rating"->(b.path("rating").asDouble(3)-3)*4;case"review"->3;case"claim"->4;case"view"->2;case"search_click"->2;case"like"->1;case"dislike"->-12;default->0;};
+            double w=switch(action){case"rating"->(b.path("rating").asDouble(3)-3)*4;case"review"->3;case"view"->2;case"search_click"->2;case"like"->1;case"dislike"->-12;default->0;};
             if(w!=0)category(state,b.path("itemType").asText(),b.path("itemId").asText()).ifPresent(c->behaviors.merge(c,w,Double::sum));
         }
         behaviors.forEach((c,w)->out.merge(c,Math.max(-20d,Math.min(20d,w)),Double::sum));

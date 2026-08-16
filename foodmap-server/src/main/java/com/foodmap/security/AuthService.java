@@ -50,7 +50,7 @@ public class AuthService {
             p.set("cuisines",body.path("cuisines").isArray()?body.path("cuisines"):store.mapper().createArrayNode());
             p.set("tastes",body.path("tastes").isArray()?body.path("tastes"):store.mapper().createArrayNode());
             p.set("avoids",body.path("avoids").isArray()?body.path("avoids"):store.mapper().createArrayNode());
-            users.add(u); ObjectNode ud=s.with("USER_STATE").putObject(id);ud.putObject("favorites").putArray("restaurant");ud.with("favorites").putArray("dish");ud.with("favorites").putArray("guide");ud.putObject("likes").putArray("review");ud.with("likes").putArray("guide");ud.putArray("dislikes");ud.putArray("checkins");ud.putObject("claims");ud.putObject("couponCodes");ud.putArray("usedClaims");ud.putArray("history");return u;
+            users.add(u); ObjectNode ud=s.with("USER_STATE").putObject(id);ud.putObject("favorites").putArray("restaurant");ud.with("favorites").putArray("dish");ud.with("favorites").putArray("guide");ud.putObject("likes").putArray("review");ud.with("likes").putArray("guide");ud.putArray("dislikes");ud.putArray("checkins");ud.putArray("history");return u;
         });
         jdbc.update("insert into user_credentials(user_id,password_hash) values(?,?)",user.path("id").asText(),passwords.encode(password));
         return tokens(user);

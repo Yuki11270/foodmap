@@ -13,7 +13,7 @@
 
   var WEIGHTS = {
     view: 1, search_click: 1.5, like: 2, favorite: 3,
-    claim: 3, checkin: 4, review: 4, dislike: -4
+    checkin: 4, review: 4, dislike: -4
   };
   function ratingWeight(r) { return (r - 3) * 2.0; }
   function decay(at) { return Math.exp(-((Date.now() - at) / DAY) / 30); }

@@ -510,31 +510,6 @@
       '<fm-empty v-else text="攻略不存在或未通过审核" emoji="😢"></fm-empty>'
   };
 
-  /* ==================== 优惠中心 ==================== */
-  Pages.Promotions = {
-    data: function () { return { filter: 'all' }; },
-    computed: {
-      s: function () { return window.store; },
-      list: function () {
-        var self = this;
-        return window.store.promotions.filter(function (p) {
-          var st = window.store.promoStatus(p);
-          if (self.filter === 'all') return st !== '已下架';
-          return st === self.filter;
-        });
-      }
-    },
-    template:
-      '<div>' +
-      '  <div class="page-head"><h1>优惠中心</h1><p class="desc">满减 / 折扣 / 代金券 / 赠品，每类优惠按规则限领</p></div>' +
-      '  <div class="filter-bar"><div class="filter-row"><span class="lbl">状态</span>' +
-      '    <button v-for="f in [{k:\'all\',t:\'全部\'},{k:\'进行中\',t:\'进行中\'},{k:\'未开始\',t:\'未开始\'},{k:\'已领完\',t:\'已领完\'},{k:\'已过期\',t:\'已过期\'}]" :key="f.k" class="chip" :class="{on: filter === f.k}" @click="filter = f.k">{{ f.t }}</button>' +
-      '  </div></div>' +
-      '  <div class="card-grid cols-2"><coupon-ticket v-for="p in list" :key="p.id" :p="p"></coupon-ticket></div>' +
-      '  <fm-empty v-if="!list.length" text="该状态下暂无优惠"></fm-empty>' +
-      '</div>'
-  };
-
   /* ==================== 发布中心 ==================== */
   Pages.Publish = {
     props: ['query'],

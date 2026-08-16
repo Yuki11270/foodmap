@@ -9,7 +9,7 @@
   var DAY = 24 * 3600 * 1000;
 
   function blankUserState() {
-    return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], claims: {}, couponCodes: {}, usedClaims: [], history: [] };
+    return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], history: [] };
   }
 
   function notifyRecommendationsChanged(reason) {
@@ -27,7 +27,6 @@
     dishes: DB.DISHES,
     reviews: DB.REVIEWS,
     guides: DB.GUIDES,
-    promotions: DB.PROMOTIONS,
     announcements: DB.ANNOUNCEMENTS,
     behaviors: DB.BEHAVIORS,
     userState: DB.USER_STATE,
@@ -58,7 +57,7 @@
     },
 
     announcementType: function (type) {
-      return ({ new_store: '新店开张', new_product: '商品上新', promotion: '限时优惠', event: '主题活动', service: '服务通知' })[type] || '平台公告';
+      return ({ new_store: '新店开张', new_product: '商品上新', event: '主题活动', service: '服务通知' })[type] || '平台公告';
     },
 
     finishLoginNavigation: function (user) {
@@ -196,11 +195,6 @@
       var ud = this.ud();
       return !!(ud && ud.checkins.indexOf(rid) >= 0);
     },
-    claimCount: function (pid) {
-      var ud = this.ud();
-      return ud ? (ud.claims[pid] || 0) : 0;
-    },
-
     /* ================= 行为记录（§7.2） ================= */
     recordBehavior: function (itemType, itemId, action, rating, notify) {
       var m = this.me();
@@ -312,64 +306,6 @@
       return true;
     },
 
-    /* ================= 优惠（§5.4） ================= */
-    promoStatus: function (p) {
-      var now = Date.now();
-      if (p.status === 'off') return '已下架';
-      if (p.startAt > now) return '未开始';
-      if (p.endAt < now) return '已过期';
-      if (p.stock - p.claimed <= 0) return '已领完';
-      return '进行中';
-    },
-    canClaim: function (p) {
-      if (this.promoStatus(p) !== '进行中') return { ok: false, msg: this.promoStatus(p) };
-      if (this.claimCount(p.id) >= (p.perUserLimit || 1)) return { ok: false, msg: '已达限领次数' };
-      return { ok: true };
-    },
-    claimPromotion: async function (pid) {
-      if (!this.requireLogin()) return false;
-      var p = this.promotions.find(function (x) { return x.id === pid; });
-      if (!p) return false;
-      var chk = this.canClaim(p);
-      if (!chk.ok) { this.toast('领取失败：' + chk.msg); return false; }
-      var ud = this.ud();
-      if (!ud.couponCodes) ud.couponCodes = {};
-      if (window.FoodMapApi && window.FoodMapApi.online) {
-        try {
-          var coupon = await window.FoodMapApi.request('/promotions/' + pid + '/claim', { method: 'POST' });
-          p.claimed++;
-          ud.claims[pid] = (ud.claims[pid] || 0) + 1;
-          (ud.couponCodes[pid] || (ud.couponCodes[pid] = [])).push(coupon);
-        } catch (e) { this.toast('领取失败：' + e.message); return false; }
-      } else {
-        p.claimed++;
-        ud.claims[pid] = (ud.claims[pid] || 0) + 1;
-        (ud.couponCodes[pid] || (ud.couponCodes[pid] = [])).push({ code: 'FM-DEMO-' + Date.now().toString(36).toUpperCase(), status: 'unused', claimedAt: Date.now() });
-      }
-      await Promise.all([
-        this.recordBehavior('promotion', pid, 'claim', null, false),
-        this.recordBehavior('restaurant', p.restaurantId, 'claim', null, false)
-      ]);
-      notifyRecommendationsChanged('claim');
-      this.toast('领取成功');
-      return true;
-    },
-    myCoupons: function () {
-      var ud = this.ud();
-      if (!ud) return [];
-      var self = this;
-      if (!ud.couponCodes) ud.couponCodes = {};
-      return Object.keys(ud.claims).reduce(function (rows, pid) {
-        var p = self.promotions.find(function (x) { return x.id === pid; });
-        if (!p) return rows;
-        (ud.couponCodes[pid] || []).forEach(function (coupon) {
-          var st = coupon.status === 'used' ? '已使用' : (p.endAt < Date.now() ? '已过期' : '未使用');
-          rows.push({ promo: p, code: coupon.code, status: st, claimedAt: coupon.claimedAt, usedAt: coupon.usedAt });
-        });
-        return rows;
-      }, []);
-    },
-
     updateReview: async function (reviewId, payload) {
       var rv = this.reviews.find(function (x) { return x.id === reviewId; }); if (!rv) return { ok:false,msg:'点评不存在' };
       try { var saved = window.FoodMapApi && window.FoodMapApi.online ? await window.FoodMapApi.request('/reviews/' + reviewId, { method:'PUT', body:JSON.stringify(payload) }) : Object.assign(rv,payload,{auditStatus:'pending'}); Object.assign(rv,saved); return {ok:true}; }
@@ -383,11 +319,6 @@
       try { if(window.FoodMapApi&&window.FoodMapApi.online) await window.FoodMapApi.changePassword(currentPassword,newPassword); else this.me().password=newPassword; this.logout(); return {ok:true}; }
       catch(e){return {ok:false,msg:e.message};}
     },
-    redeemCoupon: async function (code) {
-      try { var result=await window.FoodMapApi.redeemCoupon(code); return {ok:true,data:result}; }
-      catch(e){return {ok:false,msg:e.message};}
-    },
-
     /* ================= 查询辅助 ================= */
     restaurantById: function (id) { return this.restaurants.find(function (r) { return r.id === id; }); },
     dishById: function (id) { return this.dishes.find(function (d) { return d.id === id; }); },
@@ -423,9 +354,6 @@
     },
     approvedGuidesOf: function (rid) {
       return this.guides.filter(function (g) { return g.auditStatus === 'approved' && g.restaurantIds.indexOf(rid) >= 0; });
-    },
-    promosOf: function (rid) {
-      return this.promotions.filter(function (p) { return p.restaurantId === rid && p.status === 'on'; });
     },
     openRestaurants: function () {
       return this.restaurants.filter(function (r) { return r.status === 'open'; });
@@ -554,9 +482,6 @@
       this.dishes.filter(function (d) { return d.status === 'pending'; }).forEach(function (d) {
         list.push({ type: 'dish', typeName: '菜品', id: d.id, title: '菜品 · ' + d.name, summary: (self.restaurantById(d.restaurantId) || {}).name, ref: d });
       });
-      this.promotions.filter(function (p) { return p.status === 'pending'; }).forEach(function (p) {
-        list.push({ type: 'promotion', typeName: '优惠', id: p.id, title: '优惠 · ' + p.title, summary: (self.restaurantById(p.restaurantId) || {}).name, ref: p });
-      });
       this.merchantApps.filter(function (a) { return a.status === 'pending'; }).forEach(function (a) {
         list.push({ type: 'merchant', typeName: '商家入驻', id: a.id, title: '商家入驻 · ' + a.name, summary: a.phone + ' / ' + self.categoryName(a.category), ref: a });
       });
@@ -583,10 +508,6 @@
         var d = this.dishById(id);
         if (!d) return { ok: false, msg: '对象不存在' };
         d.status = approve ? 'on' : 'rejected';
-      } else if (type === 'promotion') {
-        var p = this.promotions.find(function (x) { return x.id === id; });
-        if (!p) return { ok: false, msg: '对象不存在' };
-        p.status = approve ? 'on' : 'rejected';
       } else if (type === 'merchant') {
         var app = this.merchantApps.find(function (x) { return x.id === id; });
         if (!app) return { ok: false, msg: '对象不存在' };

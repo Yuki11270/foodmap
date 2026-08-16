@@ -83,9 +83,9 @@ async function main() {
     logout();
   }
 
-  console.log('== §13.2-4 重复点赞 / 限领幂等 ==');
+  console.log('== §13.2-4 重复点赞幂等 ==');
   {
-    login('user3'); // 无 p2/p3 领取记录
+    login('user3');
     const rv = store.reviews.find(r => r.auditStatus === 'approved');
     const c0 = rv.likeCount;
     store.toggleLikeReview(rv.id);
@@ -93,18 +93,6 @@ async function main() {
     store.toggleLikeReview(rv.id);
     ok('再次点击为取消（状态唯一）', rv.likeCount === c0 && !store.isLiked('review', rv.id));
 
-    // 限领：p2 每人限 2 张（claimPromotion 为 async，需 await 取真实布尔值）
-    const p2 = store.promotions.find(x => x.id === 'p2');
-    const cl0 = p2.claimed;
-    ok('第 1 次领取成功', await store.claimPromotion('p2'));
-    ok('第 2 次领取成功', await store.claimPromotion('p2'));
-    const cl2 = p2.claimed;
-    ok('第 3 次被限领拦截', !(await store.claimPromotion('p2')) && p2.claimed === cl2);
-    const p3 = store.promotions.find(x => x.id === 'p3');
-    ok('p3 首次领取成功', await store.claimPromotion('p3'));
-    const p3c = p3.claimed;
-    ok('p3 超限被拒', !(await store.claimPromotion('p3')) && p3.claimed === p3c);
-    ok('p2 库存扣减=2', cl2 === cl0 + 2);
     logout();
   }
 
@@ -129,7 +117,7 @@ async function main() {
     logout();
   }
 
-  console.log('== §13.2-6 停业/下架/过期过滤 ==');
+  console.log('== §13.2-6 停业/下架过滤 ==');
   {
     login('user4');
     const recs = Rec.recommend(store.me(), 'restaurant', 20).map(x => x.item.id);
@@ -137,10 +125,6 @@ async function main() {
     ok('待审核餐厅(r14)不进推荐', !recs.includes('r14'));
     const dishRecs = Rec.recommend(store.me(), 'dish', 20).map(x => x.item.id);
     ok('下架菜品(d29)不进推荐', !dishRecs.includes('d29'));
-    ok('过期优惠状态=已过期', store.promoStatus(store.promotions.find(p => p.id === 'p9')) === '已过期');
-    ok('下架优惠状态=已下架', store.promoStatus(store.promotions.find(p => p.id === 'p11')) === '已下架');
-    ok('未开始优惠状态=未开始', store.promoStatus(store.promotions.find(p => p.id === 'p10')) === '未开始');
-    ok('领完优惠状态=已领完', store.promoStatus(store.promotions.find(p => p.id === 'p7')) === '已领完');
     logout();
   }
 
@@ -184,13 +168,58 @@ async function main() {
     logout();
   }
 
-  console.log('== v1.1 赠品券（GIFT） ==');
+  console.log('== v1.3 公告发布与展示 ==');
   {
-    login('user1'); // 无 p4 领取记录
-    const p4 = store.promotions.find(x => x.id === 'p4');
-    ok('赠品券类型为 GIFT', p4.type === 'GIFT');
-    ok('赠品券可领取', await store.claimPromotion('p4'));
+    const now = Date.now();
+    const fixtures = [
+      { id: 'test-ann-pinned', type: 'event', title: '置顶测试公告', summary: '置顶排序测试', content: '深链详情正文', link: '#/restaurants', status: 'published', pinned: true, publishAt: now - 1000, expireAt: now + 86400000, createdAt: now - 2000, updatedAt: now - 1000 },
+      { id: 'test-ann-latest', type: 'new_product', title: '最新测试公告', summary: '发布时间排序测试', content: '最新公告正文', link: '', status: 'published', pinned: false, publishAt: now - 500, expireAt: null, createdAt: now - 1000, updatedAt: now - 500 },
+      { id: 'test-ann-draft', type: 'service', title: '草稿公告', summary: '不公开', content: '草稿正文', link: '', status: 'draft', pinned: false, publishAt: null, expireAt: null, createdAt: now, updatedAt: now },
+      { id: 'test-ann-future', type: 'event', title: '定时公告', summary: '尚未到发布时间', content: '定时正文', link: '', status: 'published', pinned: false, publishAt: now + 86400000, expireAt: null, createdAt: now, updatedAt: now },
+      { id: 'test-ann-expired', type: 'service', title: '过期公告', summary: '已经到期', content: '过期正文', link: '', status: 'published', pinned: false, publishAt: now - 86400000, expireAt: now - 1, createdAt: now - 86400000, updatedAt: now - 1 }
+    ];
+    store.announcements.push(...fixtures);
+    const publicList = store.publishedAnnouncements();
+    ok('公开列表过滤草稿、未到时和已过期公告', ['test-ann-draft', 'test-ann-future', 'test-ann-expired'].every(id => !publicList.some(a => a.id === id)));
+    ok('置顶公告优先展示', publicList[0] && publicList[0].id === 'test-ann-pinned');
+    ok('同级公告按发布时间倒序', publicList.findIndex(a => a.id === 'test-ann-latest') < publicList.findIndex(a => a.id === 'a2'));
+
+    win.location.hash = '#/announcements?open=test-ann-pinned';
+    await tick(win);
+    ok('公告深链自动打开详情', win.document.getElementById('app').textContent.indexOf('深链详情正文') >= 0);
+    const bell = win.document.querySelector('.bell-button');
+    bell.click();
+    await tick(win);
+    const bellItems = win.document.querySelectorAll('.ann-pop-item');
+    ok('顶部铃铛最多展示最近 3 条公告', bellItems.length > 0 && bellItems.length <= 3);
+
+    login('admin');
+    const methods = win.Pages.AdminAnnouncements.methods;
+    const draftCtx = {
+      editing: 'new', err: '',
+      form: { type: 'event', title: '后台生命周期测试', summary: '后台保存草稿', content: '公告生命周期正文', link: '#/announcements', pinned: false, expireAt: '' }
+    };
+    methods.save.call(draftCtx, false);
+    const created = store.announcements.find(a => a.title === '后台生命周期测试');
+    ok('管理员可保存公告草稿', !!created && created.status === 'draft');
+    methods.setStatus.call(draftCtx, created, 'published');
+    ok('管理员可发布公告', created.status === 'published' && !!created.publishAt);
+    methods.archive.call(draftCtx, created);
+    ok('管理员可归档公告', created.status === 'archived');
+
+    const invalidCtx = {
+      editing: 'new', err: '',
+      form: { type: 'service', title: '外链校验', summary: '外链校验', content: '外链校验正文', link: 'https://example.com', pinned: false, expireAt: '' }
+    };
+    const beforeInvalid = store.announcements.length;
+    methods.save.call(invalidCtx, true);
+    ok('公告仅允许站内跳转地址', !!invalidCtx.err && store.announcements.length === beforeInvalid);
     logout();
+
+    const fixtureIds = fixtures.map(a => a.id).concat(created ? [created.id] : []);
+    for (let i = store.announcements.length - 1; i >= 0; i--) {
+      if (fixtureIds.includes(store.announcements[i].id)) store.announcements.splice(i, 1);
+    }
   }
 
   console.log('== v1.1 登录弹窗与键盘可达（Esc 关闭） ==');

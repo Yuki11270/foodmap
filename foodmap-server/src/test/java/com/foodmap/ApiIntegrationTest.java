@@ -93,11 +93,68 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/admin/audits").header("Authorization","Bearer "+user)).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/audits").header("Authorization","Bearer "+login("admin"))).andExpect(status().isOk());
     }
-    @Test void promotionClaimIsAtomicAndLimited() throws Exception {
-        String token=login("user3");String auth="Bearer "+token;
-        mvc.perform(post("/api/promotions/p2/claim").header("Authorization",auth)).andExpect(status().isOk());
-        mvc.perform(post("/api/promotions/p2/claim").header("Authorization",auth)).andExpect(status().isOk());
-        mvc.perform(post("/api/promotions/p2/claim").header("Authorization",auth)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("已达限领次数"));
+    @Test void removedCampaignEndpointsReturnNotFound() throws Exception {
+        String userAuth="Bearer "+login("user3");
+        String merchantAuth="Bearer "+login("merchant1");
+
+        mvc.perform(get("/api/promotions").header("Authorization",userAuth))
+            .andExpect(status().isNotFound());
+        mvc.perform(post("/api/promotions/p2/claim").header("Authorization",userAuth))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/merchant/promotions").header("Authorization",merchantAuth))
+            .andExpect(status().isNotFound());
+        mvc.perform(post("/api/merchant/promotions").header("Authorization",merchantAuth)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(put("/api/merchant/promotions/p1").header("Authorization",merchantAuth)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/merchant/promotions/p1").header("Authorization",merchantAuth))
+            .andExpect(status().isNotFound());
+        mvc.perform(post("/api/merchant/coupons/redeem").header("Authorization",merchantAuth)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"REMOVED\"}"))
+            .andExpect(status().isNotFound());
+    }
+    @Test void bootstrapContainsNoRemovedCampaignState() throws Exception {
+        byte[] bootstrapJson=mvc.perform(get("/api/public/bootstrap"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        JsonNode state=mapper.readTree(bootstrapJson).path("data");
+
+        assertFalse(state.has("PROMOTIONS"), "bootstrap must not expose the removed collection");
+        assertFalse(state.path("_seq").has("promotion"), "bootstrap must not expose the removed sequence");
+        state.path("USER_STATE").fields().forEachRemaining(entry -> {
+            JsonNode userState=entry.getValue();
+            assertFalse(userState.has("claims"), entry.getKey()+" must not expose claims");
+            assertFalse(userState.has("couponCodes"), entry.getKey()+" must not expose coupon codes");
+            assertFalse(userState.has("usedClaims"), entry.getKey()+" must not expose used claims");
+        });
+        for(JsonNode behavior:state.path("BEHAVIORS")) {
+            assertNotEquals("promotion",behavior.path("itemType").asText());
+            assertNotEquals("claim",behavior.path("action").asText());
+        }
+    }
+    @Test void removedCampaignInputsAreRejected() throws Exception {
+        String userAuth="Bearer "+login("user1");
+        mvc.perform(post("/api/behaviors").header("Authorization",userAuth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itemType\":\"restaurant\",\"itemId\":\"r1\",\"action\":\"claim\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("行为动作无效"));
+        mvc.perform(post("/api/behaviors").header("Authorization",userAuth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itemType\":\"promotion\",\"itemId\":\"p1\",\"action\":\"view\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("行为类型无效"));
+
+        String removedAnnouncementType="{\"type\":\"promotion\",\"title\":\"旧类型\",\"summary\":\"必须拒绝旧公告类型\",\"content\":\"该请求不应写入公告集合。\",\"link\":\"#/announcements\",\"status\":\"draft\",\"pinned\":false}";
+        mvc.perform(post("/api/admin/announcements").header("Authorization","Bearer "+login("admin"))
+                .contentType(MediaType.APPLICATION_JSON).content(removedAnnouncementType))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("公告类型无效"));
+        mvc.perform(post("/api/admin/audits/promotion/p1").header("Authorization","Bearer "+login("admin"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"approve\":true,\"reason\":\"removed\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("未知审核类型"));
     }
     @Test void anonymousWritesAreRejected() throws Exception {
         mvc.perform(post("/api/favorites").contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"restaurant\",\"id\":\"r1\"}"))
@@ -113,6 +170,11 @@ class ApiIntegrationTest {
         mvc.perform(post("/api/admin/announcements").header("Authorization", "Bearer " + login("merchant1"))
                 .contentType(MediaType.APPLICATION_JSON).content(payload))
             .andExpect(status().isForbidden());
+
+        String defaultDraftPayload = "{\"type\":\"service\",\"title\":\"默认草稿公告\",\"summary\":\"用于验证缺省状态\",\"content\":\"省略状态时应保存为草稿。\",\"link\":\"\",\"pinned\":false}";
+        mvc.perform(post("/api/admin/announcements").header("Authorization", "Bearer " + login("admin"))
+                .contentType(MediaType.APPLICATION_JSON).content(defaultDraftPayload))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("draft"));
 
         String created = mvc.perform(post("/api/admin/announcements").header("Authorization", "Bearer " + login("admin"))
                 .contentType(MediaType.APPLICATION_JSON).content(payload))

@@ -24,7 +24,6 @@ public class UserController {
     @PostMapping("/{type:reviews|guides}/{id}/likes") ApiResponse<?> like(Authentication a,@PathVariable String type,@PathVariable String id){return ApiResponse.ok(d.like(a.getName(),type.equals("reviews")?"review":"guide",id,true));}
     @DeleteMapping("/{type:reviews|guides}/{id}/likes") ApiResponse<?> unlike(Authentication a,@PathVariable String type,@PathVariable String id){return ApiResponse.ok(d.like(a.getName(),type.equals("reviews")?"review":"guide",id,false));}
     @PostMapping("/restaurants/{id}/checkins") ApiResponse<?> checkin(Authentication a,@PathVariable String id){return ApiResponse.ok(d.checkin(a.getName(),id));}
-    @PostMapping("/promotions/{id}/claim") ApiResponse<?> claim(Authentication a,@PathVariable String id){return ApiResponse.ok(d.claim(a.getName(),id));}
     @PostMapping("/recommendations/{type}/{id}/feedback") ApiResponse<?> feedback(Authentication a,@PathVariable String type,@PathVariable String id){d.feedback(a.getName(),type,id);return ApiResponse.ok(true);}
     @PostMapping("/merchant-applications") ApiResponse<?> apply(Authentication a,@RequestBody ObjectNode b){return ApiResponse.ok(d.merchantApply(a.getName(),b));}
     @PostMapping("/reviews/{id}/replies") @PreAuthorize("hasRole('MERCHANT')") ApiResponse<?> reply(Authentication a,@PathVariable String id,@RequestBody ObjectNode b){return ApiResponse.ok(d.reply(a.getName(),id,b.path("content").asText()));}

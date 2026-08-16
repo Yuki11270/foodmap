@@ -295,78 +295,6 @@
       '</admin-shell>'
   };
 
-  /* ==================== 商家：优惠维护 ==================== */
-  Pages.MerchantPromotions = {
-    data: function () { return { editing: null, form: {}, err: '', redeemCode: '', redeemError: '', redeemResult: null }; },
-    computed: {
-      s: function () { return window.store; },
-      rests: function () { return myRestaurants(); },
-      promos: function () {
-        var ids = this.rests.map(function (r) { return r.id; });
-        return window.store.promotions.filter(function (p) { return ids.indexOf(p.restaurantId) >= 0; });
-      }
-    },
-    methods: {
-      startEdit: function () {
-        this.editing = 'new';
-        this.form = { restaurantId: this.rests.length ? this.rests[0].id : '', type: 'FULL_REDUCTION', title: '', threshold: 0, discountValue: 10, stock: 100, days: 30, perUserLimit: 1 };
-        this.err = '';
-      },
-      save: function () {
-        this.err = '';
-        if (!this.form.title.trim()) { this.err = '请填写优惠标题'; return; }
-        var self = this;
-        if (!this.rests.some(function (r) { return r.id === self.form.restaurantId; })) { this.err = '不能为其他商家创建优惠'; return; }
-        var id = 'p' + (++window.DB._seq.promotion);
-        var created = {
-          id: id, restaurantId: this.form.restaurantId, type: this.form.type, title: this.form.title.trim(),
-          threshold: +this.form.threshold || 0, discountValue: this.form.type === 'GIFT' ? String(this.form.discountValue) : +this.form.discountValue,
-          stock: +this.form.stock || 100, claimed: 0, startAt: Date.now(), endAt: Date.now() + (+this.form.days || 30) * 86400000,
-          perUserLimit: +this.form.perUserLimit || 1, status: 'pending'
-        };
-        window.store.promotions.push(created);
-        if (window.FoodMapApi) window.FoodMapApi.send('/merchant/promotions', 'POST', created).then(function (saved) { if (saved) Object.assign(created, saved); });
-        window.store.toast('优惠已提交，审核通过后上线');
-        this.editing = null;
-      },
-      off: function (p) {
-        p.status = p.status === 'off' ? 'on' : 'off';
-        if (window.FoodMapApi) window.FoodMapApi.send('/merchant/promotions/' + p.id, 'PUT', p);
-        window.store.toast(p.status === 'off' ? '已下架' : '已重新上架');
-      },
-      redeem: async function () { this.redeemError=''; this.redeemResult=null; var code=this.redeemCode.trim(); if(!code){this.redeemError='请输入券码';return;} var res=await window.store.redeemCoupon(code); if(!res.ok){this.redeemError=res.msg;return;} this.redeemResult=res.data; this.redeemCode=''; window.store.toast('优惠券核销成功'); }
-    },
-    template:
-      '<admin-shell>' +
-      '  <div class="page-head" style="display:flex;align-items:center"><div><h1>优惠维护</h1><p class="desc">新优惠需审核后上线；状态自动按时间与库存流转</p></div>' +
-      '    <button class="btn btn-primary btn-sm" style="margin-left:auto" @click="startEdit" :disabled="!rests.length">＋ 新增优惠</button></div>' +
-      '  <div class="fr-card redeem-card"><h3>优惠券核销</h3><p class="card-meta">输入用户出示的券码，系统会校验归属、有效期和使用状态。</p><div class="redeem-form"><input class="input" v-model="redeemCode" placeholder="例如 FM-ABCD-EFGH-IJKL" @keyup.enter="redeem"><button class="btn btn-primary" @click="redeem">立即核销</button></div><div v-if="redeemError" class="field err">{{ redeemError }}</div><div v-if="redeemResult" class="redeem-result"><span class="pill green">核销成功</span><b>{{ redeemResult.promotionTitle }}</b><span>{{ redeemResult.restaurantName }}</span><span>持有人：{{ redeemResult.userId }}</span><span>{{ new Date(redeemResult.usedAt).toLocaleString(\'zh-CN\') }}</span></div></div>' +
-      '  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>优惠</th><th>类型</th><th>餐厅</th><th>领取/库存</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
-      '    <tr v-for="p in promos" :key="p.id"><td>{{ p.title }}</td>' +
-      '    <td>{{ {FULL_REDUCTION:\'满减\',DISCOUNT:\'折扣\',VOUCHER:\'代金券\',GIFT:\'赠品\'}[p.type] }}</td>' +
-      '    <td>{{ s.restaurantById(p.restaurantId) ? s.restaurantById(p.restaurantId).name : \'\' }}</td>' +
-      '    <td>{{ p.claimed }}/{{ p.stock }}</td>' +
-      '    <td><span class="pill" :class="s.promoStatus(p) === \'进行中\' ? \'green\' : \'gray\'">{{ p.status === \'pending\' ? \'审核中\' : s.promoStatus(p) }}</span></td>' +
-      '    <td><button v-if="p.status === \'on\' || p.status === \'off\'" class="btn btn-ghost btn-sm" @click="off(p)">{{ p.status === \'off\' ? \'上架\' : \'下架\' }}</button></td></tr>' +
-      '  </tbody></table></div>' +
-      '  <fm-modal v-if="editing" :wide="true" title="新增优惠" @close="editing = null">' +
-      '    <h2 style="margin-bottom:16px">新增优惠</h2>' +
-      '    <div class="field"><label>适用餐厅</label><select class="select" v-model="form.restaurantId"><option v-for="r in rests" :key="r.id" :value="r.id">{{ r.name }}</option></select></div>' +
-      '    <div class="field"><label>类型</label><select class="select" v-model="form.type">' +
-      '      <option value="FULL_REDUCTION">满减</option><option value="DISCOUNT">折扣</option><option value="VOUCHER">代金券</option><option value="GIFT">赠品</option></select></div>' +
-      '    <div class="field"><label>标题 *</label><input class="input" v-model="form.title" placeholder="如：满 100 减 20"></div>' +
-      '    <div class="field" v-if="form.type !== \'GIFT\'"><label>使用门槛（¥，0 为无门槛）</label><input class="input" type="number" min="0" v-model="form.threshold"></div>' +
-      '    <div class="field"><label>{{ form.type === \'DISCOUNT\' ? \'折扣率（如 0.8）\' : form.type === \'GIFT\' ? \'赠品内容\' : \'减免/面额（¥）\' }}</label>' +
-      '      <input class="input" v-model="form.discountValue"></div>' +
-      '    <div class="field"><label>库存</label><input class="input" type="number" min="1" v-model="form.stock"></div>' +
-      '    <div class="field"><label>有效天数</label><input class="input" type="number" min="1" v-model="form.days"></div>' +
-      '    <div v-if="err" class="field err">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-sm" @click="save">提交审核</button> ' +
-      '    <button class="btn btn-ghost btn-sm" @click="editing = null">取消</button>' +
-      '  </fm-modal>' +
-      '</admin-shell>'
-  };
-
   /* ==================== 商家：点评回复 ==================== */
   Pages.MerchantReviews = {
     data: function () { return { draft: {}, filterUnreplied: false }; },
@@ -514,7 +442,7 @@
     },
     template:
       '<admin-shell>' +
-      '  <div class="page-head admin-page-head"><div><h1>公告管理</h1><p class="desc">平台统一发布新店、新品、优惠活动和服务通知</p></div><button class="btn btn-primary btn-sm" @click="startEdit(null)">新建公告</button></div>' +
+      '  <div class="page-head admin-page-head"><div><h1>公告管理</h1><p class="desc">平台统一发布新店、新品、主题活动和服务通知</p></div><button class="btn btn-primary btn-sm" @click="startEdit(null)">新建公告</button></div>' +
       '  <div class="stat-grid announcement-stats"><div class="stat-card"><div class="num">{{ publishedCount }}</div><div class="lbl">已发布</div></div><div class="stat-card"><div class="num">{{ draftCount }}</div><div class="lbl">草稿</div></div><div class="stat-card"><div class="num">{{ s.announcements.length }}</div><div class="lbl">全部公告</div></div></div>' +
       '  <div class="tabs"><button :class="{on: filter === \'all\'}" @click="filter = \'all\'">全部</button><button :class="{on: filter === \'published\'}" @click="filter = \'published\'">已发布</button><button :class="{on: filter === \'draft\'}" @click="filter = \'draft\'">草稿</button><button :class="{on: filter === \'archived\'}" @click="filter = \'archived\'">已归档</button></div>' +
       '  <div class="tbl-wrap"><table class="tbl announcement-table"><thead><tr><th>公告</th><th>类型</th><th>状态</th><th>发布时间</th><th>操作</th></tr></thead><tbody>' +
@@ -523,7 +451,7 @@
       '  </tbody></table></div><fm-empty v-if="!list.length" text="暂无公告"></fm-empty>' +
       '  <fm-modal v-if="editing" :wide="true" :title="editing === \'new\' ? \'新建公告\' : \'编辑公告\'" @close="editing = null">' +
       '    <h2>{{ editing === \'new\' ? \'新建公告\' : \'编辑公告\' }}</h2><p class="modal-sub">公告面向所有用户展示，发布前请核对内容和跳转目标</p>' +
-      '    <div class="field"><label>公告类型</label><select class="select" v-model="form.type"><option value="new_store">新店开张</option><option value="new_product">商品上新</option><option value="promotion">限时优惠</option><option value="event">主题活动</option><option value="service">服务通知</option></select></div>' +
+      '    <div class="field"><label>公告类型</label><select class="select" v-model="form.type"><option value="new_store">新店开张</option><option value="new_product">商品上新</option><option value="event">主题活动</option><option value="service">服务通知</option></select></div>' +
       '    <div class="field"><label>标题 *</label><input class="input" v-model="form.title" maxlength="60" placeholder="一句话说明公告主题"></div>' +
       '    <div class="field"><label>摘要 *</label><input class="input" v-model="form.summary" maxlength="100" placeholder="用于首页公告列表"></div>' +
       '    <div class="field"><label>正文 *</label><textarea class="textarea" v-model="form.content" maxlength="1000" placeholder="填写公告详细内容"></textarea></div>' +
@@ -570,10 +498,6 @@
           var dish = s.dishById(log.targetId);
           return dish ? dish.name : '菜品资料';
         }
-        if (log.targetType === 'promotion') {
-          var promo = s.promotions.find(function (x) { return x.id === log.targetId; });
-          return promo ? promo.title : '优惠活动';
-        }
         if (log.targetType === 'merchant') {
           var app = s.merchantApps.find(function (x) { return x.id === log.targetId; });
           return app ? app.name + '入驻申请' : '商家入驻申请';
@@ -588,7 +512,7 @@
     template:
       '<admin-shell>' +
       '  <div class="audit-page">' +
-      '  <div class="page-head"><h1>内容审核</h1><p class="desc">集中处理用户发布内容、店铺信息、优惠活动和入驻申请</p></div>' +
+      '  <div class="page-head"><h1>内容审核</h1><p class="desc">集中处理用户发布内容、店铺信息和入驻申请</p></div>' +
       '  <div class="tabs audit-tabs">' +
       '    <button :class="{on: tab === \'pending\'}" @click="tab = \'pending\'">待审核（{{ pending.length }}）</button>' +
       '    <button :class="{on: tab === \'manage\'}" @click="tab = \'manage\'">已发布点评</button>' +

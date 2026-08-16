@@ -1,1071 +1,1071 @@
 {
-  "categoryImages": {
-    "chuancai": "assets/food/chuancai.jpg",
-    "huoguo": "assets/food/huoguo.jpg",
-    "xiangcai": "assets/food/xiangcai.jpg",
-    "yuecai": "assets/food/yuecai.jpg",
-    "riliao": "assets/food/riliao.jpg",
-    "shaokao": "assets/food/shaokao.jpg",
-    "tianpin": "assets/food/tianpin.jpg",
-    "kafei": "assets/food/kafei.jpg",
-    "kuaican": "assets/food/kuaican.jpg",
-    "xiaochi": "assets/food/xiaochi.jpg"
+ "categoryImages": {
+  "chuancai": "assets/food/chuancai.jpg",
+  "huoguo": "assets/food/huoguo.jpg",
+  "xiangcai": "assets/food/xiangcai.jpg",
+  "yuecai": "assets/food/yuecai.jpg",
+  "riliao": "assets/food/riliao.jpg",
+  "shaokao": "assets/food/shaokao.jpg",
+  "tianpin": "assets/food/tianpin.jpg",
+  "kafei": "assets/food/kafei.jpg",
+  "kuaican": "assets/food/kuaican.jpg",
+  "xiaochi": "assets/food/xiaochi.jpg"
+ },
+ "restaurants": [
+  {
+   "id": "r15",
+   "name": "锦城小馆",
+   "category": "chuancai",
+   "district": "binjiang",
+   "address": "滨和路 128 号",
+   "lng": 120.209,
+   "lat": 30.211,
+   "avgPrice": 79,
+   "phone": "0571-88210115",
+   "hours": "10:30-21:30",
+   "tags": [
+    "辣",
+    "午餐",
+    "聚餐"
+   ],
+   "hue": 8,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.7,
+   "dishes": [
+    {
+     "id": "d30",
+     "name": "藤椒鸡",
+     "price": 46,
+     "desc": "青花椒现泼，鸡肉鲜嫩清香",
+     "tags": [
+      "辣",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 95
+    },
+    {
+     "id": "d31",
+     "name": "蒜泥白肉",
+     "price": 38,
+     "desc": "薄切五花配秘制红油",
+     "tags": [
+      "辣",
+      "咸香"
+     ],
+     "rating": 4.5,
+     "recommend": 89
+    }
+   ]
   },
-  "restaurants": [
+  {
+   "id": "r16",
+   "name": "椒香里",
+   "category": "chuancai",
+   "district": "gaoxin",
+   "address": "滨康路 66 号",
+   "lng": 120.126,
+   "lat": 30.184,
+   "avgPrice": 68,
+   "phone": "0571-88210116",
+   "hours": "11:00-22:00",
+   "tags": [
+    "辣",
+    "一人食",
+    "晚餐"
+   ],
+   "hue": 14,
+   "status": "open",
+   "baseRating": 4.6,
+   "dishes": [
     {
-      "id": "r15",
-      "name": "锦城小馆",
-      "category": "chuancai",
-      "district": "binjiang",
-      "address": "滨和路 128 号",
-      "lng": 120.209,
-      "lat": 30.211,
-      "avgPrice": 79,
-      "phone": "0571-88210115",
-      "hours": "10:30-21:30",
-      "tags": [
-        "辣",
-        "午餐",
-        "聚餐"
-      ],
-      "hue": 8,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.7,
-      "dishes": [
-        {
-          "id": "d30",
-          "name": "藤椒鸡",
-          "price": 46,
-          "desc": "青花椒现泼，鸡肉鲜嫩清香",
-          "tags": [
-            "辣",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 95
-        },
-        {
-          "id": "d31",
-          "name": "蒜泥白肉",
-          "price": 38,
-          "desc": "薄切五花配秘制红油",
-          "tags": [
-            "辣",
-            "咸香"
-          ],
-          "rating": 4.5,
-          "recommend": 89
-        }
-      ]
+     "id": "d32",
+     "name": "酸菜鱼",
+     "price": 59,
+     "desc": "老坛酸菜配鲜切黑鱼片",
+     "tags": [
+      "酸",
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 94
     },
     {
-      "id": "r16",
-      "name": "椒香里",
-      "category": "chuancai",
-      "district": "gaoxin",
-      "address": "滨康路 66 号",
-      "lng": 120.126,
-      "lat": 30.184,
-      "avgPrice": 68,
-      "phone": "0571-88210116",
-      "hours": "11:00-22:00",
-      "tags": [
-        "辣",
-        "一人食",
-        "晚餐"
-      ],
-      "hue": 14,
-      "status": "open",
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d32",
-          "name": "酸菜鱼",
-          "price": 59,
-          "desc": "老坛酸菜配鲜切黑鱼片",
-          "tags": [
-            "酸",
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 94
-        },
-        {
-          "id": "d33",
-          "name": "辣子鸡",
-          "price": 48,
-          "desc": "外酥里嫩，干香不燥",
-          "tags": [
-            "辣",
-            "咸香"
-          ],
-          "rating": 4.6,
-          "recommend": 91
-        }
-      ]
-    },
-    {
-      "id": "r17",
-      "name": "山城九宫格",
-      "category": "huoguo",
-      "district": "laocheng",
-      "address": "庆春路 178 号",
-      "lng": 120.159,
-      "lat": 30.271,
-      "avgPrice": 126,
-      "phone": "0571-88210117",
-      "hours": "11:00-02:00",
-      "tags": [
-        "辣",
-        "夜宵",
-        "聚餐",
-        "有包厢"
-      ],
-      "hue": 22,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.8,
-      "dishes": [
-        {
-          "id": "d34",
-          "name": "九宫格红汤锅",
-          "price": 78,
-          "desc": "醇厚牛油底料，越煮越香",
-          "tags": [
-            "辣",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 98
-        },
-        {
-          "id": "d35",
-          "name": "手切鲜牛肉",
-          "price": 52,
-          "desc": "每日鲜切，涮八秒即食",
-          "tags": [
-            "鲜"
-          ],
-          "rating": 4.7,
-          "recommend": 94
-        }
-      ]
-    },
-    {
-      "id": "r18",
-      "name": "牛气潮汕锅",
-      "category": "huoguo",
-      "district": "binjiang",
-      "address": "阡陌路 299 号",
-      "lng": 120.217,
-      "lat": 30.205,
-      "avgPrice": 138,
-      "phone": "0571-88210118",
-      "hours": "10:30-23:30",
-      "tags": [
-        "鲜",
-        "清淡",
-        "聚餐",
-        "宝宝椅"
-      ],
-      "hue": 32,
-      "status": "open",
-      "baseRating": 4.7,
-      "dishes": [
-        {
-          "id": "d36",
-          "name": "吊龙伴",
-          "price": 58,
-          "desc": "现切黄牛吊龙，肉香浓郁",
-          "tags": [
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 97
-        },
-        {
-          "id": "d37",
-          "name": "手打牛肉丸",
-          "price": 42,
-          "desc": "每日手打，弹嫩爆汁",
-          "tags": [
-            "鲜",
-            "咸香"
-          ],
-          "rating": 4.6,
-          "recommend": 92
-        }
-      ]
-    },
-    {
-      "id": "r19",
-      "name": "湘味里",
-      "category": "xiangcai",
-      "district": "daxue",
-      "address": "学源街 155 号",
-      "lng": 119.949,
-      "lat": 30.309,
-      "avgPrice": 66,
-      "phone": "0571-88210119",
-      "hours": "10:30-21:30",
-      "tags": [
-        "辣",
-        "午餐",
-        "聚餐"
-      ],
-      "hue": 3,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.7,
-      "dishes": [
-        {
-          "id": "d38",
-          "name": "香辣口味虾",
-          "price": 88,
-          "desc": "十三香入味，鲜辣回甘",
-          "tags": [
-            "辣",
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 96
-        },
-        {
-          "id": "d39",
-          "name": "农家小炒肉",
-          "price": 42,
-          "desc": "螺丝椒猛火爆炒，锅气足",
-          "tags": [
-            "辣",
-            "咸香"
-          ],
-          "rating": 4.6,
-          "recommend": 92
-        }
-      ]
-    },
-    {
-      "id": "r20",
-      "name": "炊烟小炒",
-      "category": "xiangcai",
-      "district": "wenhui",
-      "address": "文泽路 77 号",
-      "lng": 119.912,
-      "lat": 30.299,
-      "avgPrice": 58,
-      "phone": "0571-88210120",
-      "hours": "10:00-22:00",
-      "tags": [
-        "辣",
-        "一人食",
-        "晚餐"
-      ],
-      "hue": 10,
-      "status": "open",
-      "baseRating": 4.5,
-      "dishes": [
-        {
-          "id": "d40",
-          "name": "擂辣椒皮蛋",
-          "price": 28,
-          "desc": "炭烤辣椒手工擂制",
-          "tags": [
-            "辣",
-            "招牌"
-          ],
-          "rating": 4.6,
-          "recommend": 91
-        },
-        {
-          "id": "d41",
-          "name": "酸豆角肉末",
-          "price": 32,
-          "desc": "酸爽开胃，下饭必点",
-          "tags": [
-            "酸",
-            "咸香"
-          ],
-          "rating": 4.4,
-          "recommend": 87
-        }
-      ]
-    },
-    {
-      "id": "r21",
-      "name": "粤品轩",
-      "category": "yuecai",
-      "district": "gaoxin",
-      "address": "江晖路 188 号",
-      "lng": 120.132,
-      "lat": 30.182,
-      "avgPrice": 148,
-      "phone": "0571-88210121",
-      "hours": "09:00-21:30",
-      "tags": [
-        "清淡",
-        "鲜",
-        "聚餐",
-        "有包厢"
-      ],
-      "hue": 152,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.8,
-      "dishes": [
-        {
-          "id": "d42",
-          "name": "豉油鸡",
-          "price": 68,
-          "desc": "皮滑肉嫩，豉香入骨",
-          "tags": [
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 96
-        },
-        {
-          "id": "d43",
-          "name": "金蒜蒸扇贝",
-          "price": 58,
-          "desc": "粉丝吸满蒜香海鲜汁",
-          "tags": [
-            "鲜",
-            "清淡"
-          ],
-          "rating": 4.7,
-          "recommend": 93
-        }
-      ]
-    },
-    {
-      "id": "r22",
-      "name": "西关茶楼",
-      "category": "yuecai",
-      "district": "laocheng",
-      "address": "延安路 91 号",
-      "lng": 120.151,
-      "lat": 30.278,
-      "avgPrice": 96,
-      "phone": "0571-88210122",
-      "hours": "07:00-21:00",
-      "tags": [
-        "早餐",
-        "清淡",
-        "聚餐",
-        "宝宝椅"
-      ],
-      "hue": 168,
-      "status": "open",
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d44",
-          "name": "流沙包",
-          "price": 24,
-          "desc": "咸蛋黄流心，奶香绵软",
-          "tags": [
-            "甜",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 94
-        },
-        {
-          "id": "d45",
-          "name": "艇仔粥",
-          "price": 32,
-          "desc": "料足绵滑，胡椒提鲜",
-          "tags": [
-            "鲜",
-            "清淡"
-          ],
-          "rating": 4.5,
-          "recommend": 90
-        }
-      ]
-    },
-    {
-      "id": "r23",
-      "name": "青木食堂",
-      "category": "riliao",
-      "district": "wenhui",
-      "address": "文海南路 208 号",
-      "lng": 119.919,
-      "lat": 30.292,
-      "avgPrice": 112,
-      "phone": "0571-88210123",
-      "hours": "11:30-22:30",
-      "tags": [
-        "鲜",
-        "一人食",
-        "约会"
-      ],
-      "hue": 205,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.8,
-      "dishes": [
-        {
-          "id": "d46",
-          "name": "炙烤三文鱼寿司",
-          "price": 48,
-          "desc": "轻炙锁脂，入口丰润",
-          "tags": [
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 97
-        },
-        {
-          "id": "d47",
-          "name": "牛肉寿喜锅",
-          "price": 88,
-          "desc": "关西甜口汤底配温泉蛋",
-          "tags": [
-            "甜",
-            "鲜"
-          ],
-          "rating": 4.6,
-          "recommend": 92
-        }
-      ]
-    },
-    {
-      "id": "r24",
-      "name": "海街寿司",
-      "category": "riliao",
-      "district": "gaoxin",
-      "address": "聚才路 51 号",
-      "lng": 120.124,
-      "lat": 30.189,
-      "avgPrice": 89,
-      "phone": "0571-88210124",
-      "hours": "11:00-21:30",
-      "tags": [
-        "鲜",
-        "清淡",
-        "一人食"
-      ],
-      "hue": 218,
-      "status": "open",
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d48",
-          "name": "海鲜散寿司",
-          "price": 78,
-          "desc": "当日刺身铺满醋饭",
-          "tags": [
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 95
-        },
-        {
-          "id": "d49",
-          "name": "味噌烤银鳕鱼",
-          "price": 68,
-          "desc": "低温腌制，细嫩回甜",
-          "tags": [
-            "鲜",
-            "甜"
-          ],
-          "rating": 4.6,
-          "recommend": 91
-        }
-      ]
-    },
-    {
-      "id": "r25",
-      "name": "炭火江湖",
-      "category": "shaokao",
-      "district": "daxue",
-      "address": "学正街 39 号",
-      "lng": 119.942,
-      "lat": 30.315,
-      "avgPrice": 72,
-      "phone": "0571-88210125",
-      "hours": "17:00-03:00",
-      "tags": [
-        "夜宵",
-        "辣",
-        "聚餐",
-        "露天位"
-      ],
-      "hue": 28,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.7,
-      "dishes": [
-        {
-          "id": "d50",
-          "name": "炭烤牛肉串",
-          "price": 36,
-          "desc": "肥瘦相间，炭香十足",
-          "tags": [
-            "辣",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 95
-        },
-        {
-          "id": "d51",
-          "name": "锡纸花甲",
-          "price": 32,
-          "desc": "蒜香汤汁浓郁，花甲肥美",
-          "tags": [
-            "鲜",
-            "夜宵"
-          ],
-          "rating": 4.6,
-          "recommend": 91
-        }
-      ]
-    },
-    {
-      "id": "r26",
-      "name": "西北串局",
-      "category": "shaokao",
-      "district": "binjiang",
-      "address": "江汉路 120 号",
-      "lng": 120.207,
-      "lat": 30.204,
-      "avgPrice": 83,
-      "phone": "0571-88210126",
-      "hours": "16:30-01:30",
-      "tags": [
-        "夜宵",
-        "聚餐",
-        "有包厢"
-      ],
-      "hue": 40,
-      "status": "open",
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d52",
-          "name": "红柳羊肉串",
-          "price": 42,
-          "desc": "大块羊肉现穿现烤",
-          "tags": [
-            "咸香",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 96
-        },
-        {
-          "id": "d53",
-          "name": "烤包子",
-          "price": 18,
-          "desc": "酥皮包裹鲜香羊肉馅",
-          "tags": [
-            "咸香"
-          ],
-          "rating": 4.5,
-          "recommend": 89
-        }
-      ]
-    },
-    {
-      "id": "r27",
-      "name": "云朵甜室",
-      "category": "tianpin",
-      "district": "gaoxin",
-      "address": "长河路 88 号",
-      "lng": 120.135,
-      "lat": 30.19,
-      "avgPrice": 48,
-      "phone": "0571-88210127",
-      "hours": "10:00-22:00",
-      "tags": [
-        "甜",
-        "约会",
-        "WiFi"
-      ],
-      "hue": 295,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.8,
-      "dishes": [
-        {
-          "id": "d54",
-          "name": "云朵舒芙蕾",
-          "price": 38,
-          "desc": "现点现烤，轻盈如云",
-          "tags": [
-            "甜",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 97
-        },
-        {
-          "id": "d55",
-          "name": "开心果千层",
-          "price": 42,
-          "desc": "坚果奶油浓郁不腻",
-          "tags": [
-            "甜"
-          ],
-          "rating": 4.7,
-          "recommend": 94
-        }
-      ]
-    },
-    {
-      "id": "r28",
-      "name": "糖水铺子",
-      "category": "tianpin",
-      "district": "laocheng",
-      "address": "中山南路 132 号",
-      "lng": 120.158,
-      "lat": 30.269,
-      "avgPrice": 28,
-      "phone": "0571-88210128",
-      "hours": "12:00-23:30",
-      "tags": [
-        "甜",
-        "夜宵",
-        "一人食"
-      ],
-      "hue": 315,
-      "status": "open",
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d56",
-          "name": "双皮奶",
-          "price": 18,
-          "desc": "水牛奶慢蒸，奶香醇厚",
-          "tags": [
-            "甜",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 95
-        },
-        {
-          "id": "d57",
-          "name": "陈皮红豆沙",
-          "price": 16,
-          "desc": "细腻绵沙，陈皮清香",
-          "tags": [
-            "甜",
-            "清淡"
-          ],
-          "rating": 4.5,
-          "recommend": 90
-        }
-      ]
-    },
-    {
-      "id": "r29",
-      "name": "拾光咖啡",
-      "category": "kafei",
-      "district": "daxue",
-      "address": "学林街 103 号",
-      "lng": 119.951,
-      "lat": 30.314,
-      "avgPrice": 39,
-      "phone": "0571-88210129",
-      "hours": "08:00-22:00",
-      "tags": [
-        "WiFi",
-        "一人食",
-        "早餐"
-      ],
-      "hue": 38,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.7,
-      "dishes": [
-        {
-          "id": "d58",
-          "name": "桂花拿铁",
-          "price": 32,
-          "desc": "杭州桂花香融入双份浓缩",
-          "tags": [
-            "甜",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 95
-        },
-        {
-          "id": "d59",
-          "name": "可颂三明治",
-          "price": 36,
-          "desc": "现烤可颂夹烟熏火腿",
-          "tags": [
-            "早餐",
-            "咸香"
-          ],
-          "rating": 4.5,
-          "recommend": 89
-        }
-      ]
-    },
-    {
-      "id": "r30",
-      "name": "岸边咖啡",
-      "category": "kafei",
-      "district": "binjiang",
-      "address": "闻涛路 350 号",
-      "lng": 120.219,
-      "lat": 30.213,
-      "avgPrice": 46,
-      "phone": "0571-88210130",
-      "hours": "09:00-23:00",
-      "tags": [
-        "WiFi",
-        "约会",
-        "露天位"
-      ],
-      "hue": 50,
-      "status": "open",
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d60",
-          "name": "海盐焦糖澳白",
-          "price": 34,
-          "desc": "微咸焦糖衬托坚果香气",
-          "tags": [
-            "甜",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 94
-        },
-        {
-          "id": "d61",
-          "name": "柠檬磅蛋糕",
-          "price": 30,
-          "desc": "清新酸甜，质地湿润",
-          "tags": [
-            "酸",
-            "甜"
-          ],
-          "rating": 4.5,
-          "recommend": 88
-        }
-      ]
-    },
-    {
-      "id": "r31",
-      "name": "米饭研究社",
-      "category": "kuaican",
-      "district": "wenhui",
-      "address": "二号大街 118 号",
-      "lng": 119.921,
-      "lat": 30.301,
-      "avgPrice": 29,
-      "phone": "0571-88210131",
-      "hours": "09:30-21:00",
-      "tags": [
-        "午餐",
-        "一人食",
-        "WiFi"
-      ],
-      "hue": 56,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d62",
-          "name": "红烧肉焖饭",
-          "price": 28,
-          "desc": "肥而不腻，酱汁拌饭",
-          "tags": [
-            "咸香",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 95
-        },
-        {
-          "id": "d63",
-          "name": "黑椒鸡排饭",
-          "price": 26,
-          "desc": "整块鸡腿排现煎出锅",
-          "tags": [
-            "咸香"
-          ],
-          "rating": 4.5,
-          "recommend": 90
-        }
-      ]
-    },
-    {
-      "id": "r32",
-      "name": "暖食便当",
-      "category": "kuaican",
-      "district": "gaoxin",
-      "address": "网商路 210 号",
-      "lng": 120.131,
-      "lat": 30.183,
-      "avgPrice": 25,
-      "phone": "0571-88210132",
-      "hours": "10:00-20:30",
-      "tags": [
-        "午餐",
-        "一人食",
-        "清淡"
-      ],
-      "hue": 65,
-      "status": "open",
-      "baseRating": 4.5,
-      "dishes": [
-        {
-          "id": "d64",
-          "name": "照烧鸡腿便当",
-          "price": 27,
-          "desc": "去骨鸡腿配三色时蔬",
-          "tags": [
-            "咸香",
-            "招牌"
-          ],
-          "rating": 4.6,
-          "recommend": 93
-        },
-        {
-          "id": "d65",
-          "name": "番茄牛腩饭",
-          "price": 30,
-          "desc": "慢炖牛腩，酸甜开胃",
-          "tags": [
-            "酸",
-            "鲜"
-          ],
-          "rating": 4.5,
-          "recommend": 91
-        }
-      ]
-    },
-    {
-      "id": "r33",
-      "name": "巷口点心",
-      "category": "xiaochi",
-      "district": "laocheng",
-      "address": "清河坊 56 号",
-      "lng": 120.152,
-      "lat": 30.268,
-      "avgPrice": 24,
-      "phone": "0571-88210133",
-      "hours": "06:30-20:00",
-      "tags": [
-        "早餐",
-        "一人食",
-        "鲜"
-      ],
-      "hue": 82,
-      "status": "open",
-      "featured": true,
-      "baseRating": 4.7,
-      "dishes": [
-        {
-          "id": "d66",
-          "name": "蟹粉小笼",
-          "price": 32,
-          "desc": "薄皮兜汤，蟹香鲜甜",
-          "tags": [
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.8,
-          "recommend": 97
-        },
-        {
-          "id": "d67",
-          "name": "虾肉馄饨",
-          "price": 22,
-          "desc": "高汤清鲜，虾仁弹嫩",
-          "tags": [
-            "鲜",
-            "清淡"
-          ],
-          "rating": 4.6,
-          "recommend": 92
-        }
-      ]
-    },
-    {
-      "id": "r34",
-      "name": "江南面档",
-      "category": "xiaochi",
-      "district": "binjiang",
-      "address": "滨盛路 1467 号",
-      "lng": 120.215,
-      "lat": 30.202,
-      "avgPrice": 26,
-      "phone": "0571-88210134",
-      "hours": "06:00-21:30",
-      "tags": [
-        "早餐",
-        "午餐",
-        "一人食"
-      ],
-      "hue": 96,
-      "status": "open",
-      "baseRating": 4.6,
-      "dishes": [
-        {
-          "id": "d68",
-          "name": "片儿川",
-          "price": 24,
-          "desc": "雪菜笋片肉片，汤鲜面滑",
-          "tags": [
-            "鲜",
-            "招牌"
-          ],
-          "rating": 4.7,
-          "recommend": 95
-        },
-        {
-          "id": "d69",
-          "name": "虾爆鳝面",
-          "price": 38,
-          "desc": "河虾与鳝丝双浇头",
-          "tags": [
-            "鲜",
-            "咸香"
-          ],
-          "rating": 4.6,
-          "recommend": 92
-        }
-      ]
+     "id": "d33",
+     "name": "辣子鸡",
+     "price": 48,
+     "desc": "外酥里嫩，干香不燥",
+     "tags": [
+      "辣",
+      "咸香"
+     ],
+     "rating": 4.6,
+     "recommend": 91
     }
-  ],
-  "itemImages": {
-    "restaurants": {
-      "r1": "assets/food/restaurants/r16.jpg",
-      "r11": "assets/food/restaurants/r1.jpg",
-      "r15": "assets/food/restaurants/r15.jpg",
-      "r16": "assets/food/chuancai.jpg",
-      "r2": "assets/food/restaurants/r18.jpg",
-      "r17": "assets/food/restaurants/r2.jpg",
-      "r18": "assets/food/restaurants/r5.jpg",
-      "r3": "assets/food/xiangcai.jpg",
-      "r19": "assets/food/restaurants/r20.jpg",
-      "r20": "assets/food/restaurants/r19.jpg",
-      "r5": "assets/food/restaurants/r3.jpg",
-      "r14": "assets/food/restaurants/r10.jpg",
-      "r21": "assets/food/restaurants/r21.jpg",
-      "r22": "assets/food/restaurants/r22.jpg",
-      "r4": "assets/food/restaurants/r24.jpg",
-      "r12": "assets/food/restaurants/r12.jpg",
-      "r23": "assets/food/restaurants/r23.jpg",
-      "r24": "assets/food/restaurants/r4.jpg",
-      "r6": "assets/food/restaurants/r6.jpg",
-      "r25": "assets/food/restaurants/r25.jpg",
-      "r26": "assets/food/restaurants/r26.jpg",
-      "r7": "assets/food/restaurants/r27.jpg",
-      "r27": "assets/food/restaurants/r28.jpg",
-      "r28": "assets/food/restaurants/r7.jpg",
-      "r8": "assets/food/restaurants/r8.jpg",
-      "r29": "assets/food/restaurants/r29.jpg",
-      "r30": "assets/food/restaurants/r30.jpg",
-      "r9": "assets/food/restaurants/r31.jpg",
-      "r31": "assets/food/restaurants/r9.jpg",
-      "r32": "assets/food/restaurants/r32.jpg",
-      "r10": "assets/food/restaurants/r14.jpg",
-      "r13": "assets/food/xiaochi.jpg",
-      "r33": "assets/food/restaurants/r33.jpg",
-      "r34": "assets/food/restaurants/r11.jpg"
+   ]
+  },
+  {
+   "id": "r17",
+   "name": "山城九宫格",
+   "category": "huoguo",
+   "district": "laocheng",
+   "address": "庆春路 178 号",
+   "lng": 120.159,
+   "lat": 30.271,
+   "avgPrice": 126,
+   "phone": "0571-88210117",
+   "hours": "11:00-02:00",
+   "tags": [
+    "辣",
+    "夜宵",
+    "聚餐",
+    "有包厢"
+   ],
+   "hue": 22,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.8,
+   "dishes": [
+    {
+     "id": "d34",
+     "name": "九宫格红汤锅",
+     "price": 78,
+     "desc": "醇厚牛油底料，越煮越香",
+     "tags": [
+      "辣",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 98
     },
-    "dishes": {
-      "d1": "assets/food/dishes/d1.jpg",
-      "d2": "assets/food/dishes/d2.jpg",
-      "d3": "assets/food/dishes/d3.jpg",
-      "d25": "assets/food/dishes/d25.jpg",
-      "d28": "assets/food/dishes/d28.jpg",
-      "d30": "assets/food/dishes/d30.jpg",
-      "d31": "assets/food/dishes/d31.jpg",
-      "d32": "assets/food/dishes/d32.jpg",
-      "d33": "assets/food/dishes/d33.jpg",
-      "d4": "assets/food/dishes/d4.jpg",
-      "d5": "assets/food/dishes/d5.jpg",
-      "d6": "assets/food/dishes/d6.jpg",
-      "d34": "assets/food/dishes/d34.jpg",
-      "d35": "assets/food/dishes/d35.jpg",
-      "d36": "assets/food/huoguo.jpg",
-      "d37": "assets/food/dishes/d37.jpg",
-      "d7": "assets/food/dishes/d7.jpg",
-      "d8": "assets/food/dishes/d8.jpg",
-      "d38": "assets/food/dishes/d38.jpg",
-      "d39": "assets/food/dishes/d39.jpg",
-      "d40": "assets/food/dishes/d40.jpg",
-      "d41": "assets/food/dishes/d41.jpg",
-      "d12": "assets/food/dishes/d12.jpg",
-      "d13": "assets/food/dishes/d13.jpg",
-      "d14": "assets/food/dishes/d14.jpg",
-      "d42": "assets/food/dishes/d42.jpg",
-      "d43": "assets/food/dishes/d43.jpg",
-      "d44": "assets/food/dishes/d44.jpg",
-      "d45": "assets/food/dishes/d45.jpg",
-      "d9": "assets/food/dishes/d9.jpg",
-      "d10": "assets/food/dishes/d10.jpg",
-      "d11": "assets/food/dishes/d11.jpg",
-      "d26": "assets/food/dishes/d26.jpg",
-      "d27": "assets/food/dishes/d27.jpg",
-      "d46": "assets/food/dishes/d46.jpg",
-      "d47": "assets/food/dishes/d47.jpg",
-      "d48": "assets/food/dishes/d48.jpg",
-      "d49": "assets/food/dishes/d49.jpg",
-      "d15": "assets/food/dishes/d15.jpg",
-      "d16": "assets/food/dishes/d16.jpg",
-      "d50": "assets/food/dishes/d50.jpg",
-      "d51": "assets/food/dishes/d51.jpg",
-      "d52": "assets/food/dishes/d52.jpg",
-      "d53": "assets/food/dishes/d53.jpg",
-      "d17": "assets/food/dishes/d17.jpg",
-      "d18": "assets/food/dishes/d18.jpg",
-      "d29": "assets/food/dishes/d29.jpg",
-      "d54": "assets/food/dishes/d54.jpg",
-      "d55": "assets/food/dishes/d55.jpg",
-      "d56": "assets/food/dishes/d56.jpg",
-      "d57": "assets/food/dishes/d57.jpg",
-      "d19": "assets/food/dishes/d19.jpg",
-      "d20": "assets/food/dishes/d20.jpg",
-      "d58": "assets/food/dishes/d58.jpg",
-      "d59": "assets/food/dishes/d59.jpg",
-      "d60": "assets/food/dishes/d60.jpg",
-      "d61": "assets/food/dishes/d61.jpg",
-      "d21": "assets/food/dishes/d21.jpg",
-      "d22": "assets/food/dishes/d22.jpg",
-      "d62": "assets/food/dishes/d62.jpg",
-      "d63": "assets/food/dishes/d63.jpg",
-      "d64": "assets/food/dishes/d64.jpg",
-      "d65": "assets/food/dishes/d65.jpg",
-      "d23": "assets/food/dishes/d23.jpg",
-      "d24": "assets/food/dishes/d24.jpg",
-      "d66": "assets/food/dishes/d66.jpg",
-      "d67": "assets/food/dishes/d67.jpg",
-      "d68": "assets/food/dishes/d68.jpg",
-      "d69": "assets/food/dishes/d69.jpg"
-    },
-    "guides": {
-      "g1": "assets/food/guides/g1.jpg",
-      "g6": "assets/food/restaurants/r17.jpg",
-      "g11": "assets/food/guides/g11.jpg",
-      "g5": "assets/food/guides/g5.jpg",
-      "g2": "assets/food/guides/g2.jpg",
-      "g9": "assets/food/guides/g9.jpg",
-      "g8": "assets/food/guides/g8.jpg",
-      "g3": "assets/food/guides/g3.jpg",
-      "g7": "assets/food/kafei.jpg",
-      "g4": "assets/food/guides/g4.jpg",
-      "g10": "assets/food/guides/g10.jpg"
+    {
+     "id": "d35",
+     "name": "手切鲜牛肉",
+     "price": 52,
+     "desc": "每日鲜切，涮八秒即食",
+     "tags": [
+      "鲜"
+     ],
+     "rating": 4.7,
+     "recommend": 94
     }
+   ]
+  },
+  {
+   "id": "r18",
+   "name": "牛气潮汕锅",
+   "category": "huoguo",
+   "district": "binjiang",
+   "address": "阡陌路 299 号",
+   "lng": 120.217,
+   "lat": 30.205,
+   "avgPrice": 138,
+   "phone": "0571-88210118",
+   "hours": "10:30-23:30",
+   "tags": [
+    "鲜",
+    "清淡",
+    "聚餐",
+    "宝宝椅"
+   ],
+   "hue": 32,
+   "status": "open",
+   "baseRating": 4.7,
+   "dishes": [
+    {
+     "id": "d36",
+     "name": "吊龙伴",
+     "price": 58,
+     "desc": "现切黄牛吊龙，肉香浓郁",
+     "tags": [
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 97
+    },
+    {
+     "id": "d37",
+     "name": "手打牛肉丸",
+     "price": 42,
+     "desc": "每日手打，弹嫩爆汁",
+     "tags": [
+      "鲜",
+      "咸香"
+     ],
+     "rating": 4.6,
+     "recommend": 92
+    }
+   ]
+  },
+  {
+   "id": "r19",
+   "name": "湘味里",
+   "category": "xiangcai",
+   "district": "daxue",
+   "address": "学源街 155 号",
+   "lng": 119.949,
+   "lat": 30.309,
+   "avgPrice": 66,
+   "phone": "0571-88210119",
+   "hours": "10:30-21:30",
+   "tags": [
+    "辣",
+    "午餐",
+    "聚餐"
+   ],
+   "hue": 3,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.7,
+   "dishes": [
+    {
+     "id": "d38",
+     "name": "香辣口味虾",
+     "price": 88,
+     "desc": "十三香入味，鲜辣回甘",
+     "tags": [
+      "辣",
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 96
+    },
+    {
+     "id": "d39",
+     "name": "农家小炒肉",
+     "price": 42,
+     "desc": "螺丝椒猛火爆炒，锅气足",
+     "tags": [
+      "辣",
+      "咸香"
+     ],
+     "rating": 4.6,
+     "recommend": 92
+    }
+   ]
+  },
+  {
+   "id": "r20",
+   "name": "炊烟小炒",
+   "category": "xiangcai",
+   "district": "wenhui",
+   "address": "文泽路 77 号",
+   "lng": 119.912,
+   "lat": 30.299,
+   "avgPrice": 58,
+   "phone": "0571-88210120",
+   "hours": "10:00-22:00",
+   "tags": [
+    "辣",
+    "一人食",
+    "晚餐"
+   ],
+   "hue": 10,
+   "status": "open",
+   "baseRating": 4.5,
+   "dishes": [
+    {
+     "id": "d40",
+     "name": "擂辣椒皮蛋",
+     "price": 28,
+     "desc": "炭烤辣椒手工擂制",
+     "tags": [
+      "辣",
+      "招牌"
+     ],
+     "rating": 4.6,
+     "recommend": 91
+    },
+    {
+     "id": "d41",
+     "name": "酸豆角肉末",
+     "price": 32,
+     "desc": "酸爽开胃，下饭必点",
+     "tags": [
+      "酸",
+      "咸香"
+     ],
+     "rating": 4.4,
+     "recommend": 87
+    }
+   ]
+  },
+  {
+   "id": "r21",
+   "name": "粤品轩",
+   "category": "yuecai",
+   "district": "gaoxin",
+   "address": "江晖路 188 号",
+   "lng": 120.132,
+   "lat": 30.182,
+   "avgPrice": 148,
+   "phone": "0571-88210121",
+   "hours": "09:00-21:30",
+   "tags": [
+    "清淡",
+    "鲜",
+    "聚餐",
+    "有包厢"
+   ],
+   "hue": 152,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.8,
+   "dishes": [
+    {
+     "id": "d42",
+     "name": "豉油鸡",
+     "price": 68,
+     "desc": "皮滑肉嫩，豉香入骨",
+     "tags": [
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 96
+    },
+    {
+     "id": "d43",
+     "name": "金蒜蒸扇贝",
+     "price": 58,
+     "desc": "粉丝吸满蒜香海鲜汁",
+     "tags": [
+      "鲜",
+      "清淡"
+     ],
+     "rating": 4.7,
+     "recommend": 93
+    }
+   ]
+  },
+  {
+   "id": "r22",
+   "name": "西关茶楼",
+   "category": "yuecai",
+   "district": "laocheng",
+   "address": "延安路 91 号",
+   "lng": 120.151,
+   "lat": 30.278,
+   "avgPrice": 96,
+   "phone": "0571-88210122",
+   "hours": "07:00-21:00",
+   "tags": [
+    "早餐",
+    "清淡",
+    "聚餐",
+    "宝宝椅"
+   ],
+   "hue": 168,
+   "status": "open",
+   "baseRating": 4.6,
+   "dishes": [
+    {
+     "id": "d44",
+     "name": "流沙包",
+     "price": 24,
+     "desc": "咸蛋黄流心，奶香绵软",
+     "tags": [
+      "甜",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 94
+    },
+    {
+     "id": "d45",
+     "name": "艇仔粥",
+     "price": 32,
+     "desc": "料足绵滑，胡椒提鲜",
+     "tags": [
+      "鲜",
+      "清淡"
+     ],
+     "rating": 4.5,
+     "recommend": 90
+    }
+   ]
+  },
+  {
+   "id": "r23",
+   "name": "青木食堂",
+   "category": "riliao",
+   "district": "wenhui",
+   "address": "文海南路 208 号",
+   "lng": 119.919,
+   "lat": 30.292,
+   "avgPrice": 112,
+   "phone": "0571-88210123",
+   "hours": "11:30-22:30",
+   "tags": [
+    "鲜",
+    "一人食",
+    "约会"
+   ],
+   "hue": 205,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.8,
+   "dishes": [
+    {
+     "id": "d46",
+     "name": "炙烤三文鱼寿司",
+     "price": 48,
+     "desc": "轻炙锁脂，入口丰润",
+     "tags": [
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 97
+    },
+    {
+     "id": "d47",
+     "name": "牛肉寿喜锅",
+     "price": 88,
+     "desc": "关西甜口汤底配温泉蛋",
+     "tags": [
+      "甜",
+      "鲜"
+     ],
+     "rating": 4.6,
+     "recommend": 92
+    }
+   ]
+  },
+  {
+   "id": "r24",
+   "name": "海街寿司",
+   "category": "riliao",
+   "district": "gaoxin",
+   "address": "聚才路 51 号",
+   "lng": 120.124,
+   "lat": 30.189,
+   "avgPrice": 89,
+   "phone": "0571-88210124",
+   "hours": "11:00-21:30",
+   "tags": [
+    "鲜",
+    "清淡",
+    "一人食"
+   ],
+   "hue": 218,
+   "status": "open",
+   "baseRating": 4.6,
+   "dishes": [
+    {
+     "id": "d48",
+     "name": "海鲜散寿司",
+     "price": 78,
+     "desc": "当日刺身铺满醋饭",
+     "tags": [
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 95
+    },
+    {
+     "id": "d49",
+     "name": "味噌烤银鳕鱼",
+     "price": 68,
+     "desc": "低温腌制，细嫩回甜",
+     "tags": [
+      "鲜",
+      "甜"
+     ],
+     "rating": 4.6,
+     "recommend": 91
+    }
+   ]
+  },
+  {
+   "id": "r25",
+   "name": "炭火江湖",
+   "category": "shaokao",
+   "district": "daxue",
+   "address": "学正街 39 号",
+   "lng": 119.942,
+   "lat": 30.315,
+   "avgPrice": 72,
+   "phone": "0571-88210125",
+   "hours": "17:00-03:00",
+   "tags": [
+    "夜宵",
+    "辣",
+    "聚餐",
+    "露天位"
+   ],
+   "hue": 28,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.7,
+   "dishes": [
+    {
+     "id": "d50",
+     "name": "炭烤牛肉串",
+     "price": 36,
+     "desc": "肥瘦相间，炭香十足",
+     "tags": [
+      "辣",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 95
+    },
+    {
+     "id": "d51",
+     "name": "锡纸花甲",
+     "price": 32,
+     "desc": "蒜香汤汁浓郁，花甲肥美",
+     "tags": [
+      "鲜",
+      "夜宵"
+     ],
+     "rating": 4.6,
+     "recommend": 91
+    }
+   ]
+  },
+  {
+   "id": "r26",
+   "name": "西北串局",
+   "category": "shaokao",
+   "district": "binjiang",
+   "address": "江汉路 120 号",
+   "lng": 120.207,
+   "lat": 30.204,
+   "avgPrice": 83,
+   "phone": "0571-88210126",
+   "hours": "16:30-01:30",
+   "tags": [
+    "夜宵",
+    "聚餐",
+    "有包厢"
+   ],
+   "hue": 40,
+   "status": "open",
+   "baseRating": 4.6,
+   "dishes": [
+    {
+     "id": "d52",
+     "name": "红柳羊肉串",
+     "price": 42,
+     "desc": "大块羊肉现穿现烤",
+     "tags": [
+      "咸香",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 96
+    },
+    {
+     "id": "d53",
+     "name": "烤包子",
+     "price": 18,
+     "desc": "酥皮包裹鲜香羊肉馅",
+     "tags": [
+      "咸香"
+     ],
+     "rating": 4.5,
+     "recommend": 89
+    }
+   ]
+  },
+  {
+   "id": "r27",
+   "name": "云朵甜室",
+   "category": "tianpin",
+   "district": "gaoxin",
+   "address": "长河路 88 号",
+   "lng": 120.135,
+   "lat": 30.19,
+   "avgPrice": 48,
+   "phone": "0571-88210127",
+   "hours": "10:00-22:00",
+   "tags": [
+    "甜",
+    "约会",
+    "WiFi"
+   ],
+   "hue": 295,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.8,
+   "dishes": [
+    {
+     "id": "d54",
+     "name": "云朵舒芙蕾",
+     "price": 38,
+     "desc": "现点现烤，轻盈如云",
+     "tags": [
+      "甜",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 97
+    },
+    {
+     "id": "d55",
+     "name": "开心果千层",
+     "price": 42,
+     "desc": "坚果奶油浓郁不腻",
+     "tags": [
+      "甜"
+     ],
+     "rating": 4.7,
+     "recommend": 94
+    }
+   ]
+  },
+  {
+   "id": "r28",
+   "name": "糖水铺子",
+   "category": "tianpin",
+   "district": "laocheng",
+   "address": "中山南路 132 号",
+   "lng": 120.158,
+   "lat": 30.269,
+   "avgPrice": 28,
+   "phone": "0571-88210128",
+   "hours": "12:00-23:30",
+   "tags": [
+    "甜",
+    "夜宵",
+    "一人食"
+   ],
+   "hue": 315,
+   "status": "open",
+   "baseRating": 4.6,
+   "dishes": [
+    {
+     "id": "d56",
+     "name": "双皮奶",
+     "price": 18,
+     "desc": "水牛奶慢蒸，奶香醇厚",
+     "tags": [
+      "甜",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 95
+    },
+    {
+     "id": "d57",
+     "name": "陈皮红豆沙",
+     "price": 16,
+     "desc": "细腻绵沙，陈皮清香",
+     "tags": [
+      "甜",
+      "清淡"
+     ],
+     "rating": 4.5,
+     "recommend": 90
+    }
+   ]
+  },
+  {
+   "id": "r29",
+   "name": "拾光咖啡",
+   "category": "kafei",
+   "district": "daxue",
+   "address": "学林街 103 号",
+   "lng": 119.951,
+   "lat": 30.314,
+   "avgPrice": 39,
+   "phone": "0571-88210129",
+   "hours": "08:00-22:00",
+   "tags": [
+    "WiFi",
+    "一人食",
+    "早餐"
+   ],
+   "hue": 38,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.7,
+   "dishes": [
+    {
+     "id": "d58",
+     "name": "桂花拿铁",
+     "price": 32,
+     "desc": "杭州桂花香融入双份浓缩",
+     "tags": [
+      "甜",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 95
+    },
+    {
+     "id": "d59",
+     "name": "可颂三明治",
+     "price": 36,
+     "desc": "现烤可颂夹烟熏火腿",
+     "tags": [
+      "早餐",
+      "咸香"
+     ],
+     "rating": 4.5,
+     "recommend": 89
+    }
+   ]
+  },
+  {
+   "id": "r30",
+   "name": "岸边咖啡",
+   "category": "kafei",
+   "district": "binjiang",
+   "address": "闻涛路 350 号",
+   "lng": 120.219,
+   "lat": 30.213,
+   "avgPrice": 46,
+   "phone": "0571-88210130",
+   "hours": "09:00-23:00",
+   "tags": [
+    "WiFi",
+    "约会",
+    "露天位"
+   ],
+   "hue": 50,
+   "status": "open",
+   "baseRating": 4.6,
+   "dishes": [
+    {
+     "id": "d60",
+     "name": "海盐焦糖澳白",
+     "price": 34,
+     "desc": "微咸焦糖衬托坚果香气",
+     "tags": [
+      "甜",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 94
+    },
+    {
+     "id": "d61",
+     "name": "柠檬磅蛋糕",
+     "price": 30,
+     "desc": "清新酸甜，质地湿润",
+     "tags": [
+      "酸",
+      "甜"
+     ],
+     "rating": 4.5,
+     "recommend": 88
+    }
+   ]
+  },
+  {
+   "id": "r31",
+   "name": "米饭研究社",
+   "category": "kuaican",
+   "district": "wenhui",
+   "address": "二号大街 118 号",
+   "lng": 119.921,
+   "lat": 30.301,
+   "avgPrice": 29,
+   "phone": "0571-88210131",
+   "hours": "09:30-21:00",
+   "tags": [
+    "午餐",
+    "一人食",
+    "WiFi"
+   ],
+   "hue": 56,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.6,
+   "dishes": [
+    {
+     "id": "d62",
+     "name": "红烧肉焖饭",
+     "price": 28,
+     "desc": "肥而不腻，酱汁拌饭",
+     "tags": [
+      "咸香",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 95
+    },
+    {
+     "id": "d63",
+     "name": "黑椒鸡排饭",
+     "price": 26,
+     "desc": "整块鸡腿排现煎出锅",
+     "tags": [
+      "咸香"
+     ],
+     "rating": 4.5,
+     "recommend": 90
+    }
+   ]
+  },
+  {
+   "id": "r32",
+   "name": "暖食便当",
+   "category": "kuaican",
+   "district": "gaoxin",
+   "address": "网商路 210 号",
+   "lng": 120.131,
+   "lat": 30.183,
+   "avgPrice": 25,
+   "phone": "0571-88210132",
+   "hours": "10:00-20:30",
+   "tags": [
+    "午餐",
+    "一人食",
+    "清淡"
+   ],
+   "hue": 65,
+   "status": "open",
+   "baseRating": 4.5,
+   "dishes": [
+    {
+     "id": "d64",
+     "name": "照烧鸡腿便当",
+     "price": 27,
+     "desc": "去骨鸡腿配三色时蔬",
+     "tags": [
+      "咸香",
+      "招牌"
+     ],
+     "rating": 4.6,
+     "recommend": 93
+    },
+    {
+     "id": "d65",
+     "name": "番茄牛腩饭",
+     "price": 30,
+     "desc": "慢炖牛腩，酸甜开胃",
+     "tags": [
+      "酸",
+      "鲜"
+     ],
+     "rating": 4.5,
+     "recommend": 91
+    }
+   ]
+  },
+  {
+   "id": "r33",
+   "name": "巷口点心",
+   "category": "xiaochi",
+   "district": "laocheng",
+   "address": "清河坊 56 号",
+   "lng": 120.152,
+   "lat": 30.268,
+   "avgPrice": 24,
+   "phone": "0571-88210133",
+   "hours": "06:30-20:00",
+   "tags": [
+    "早餐",
+    "一人食",
+    "鲜"
+   ],
+   "hue": 82,
+   "status": "open",
+   "featured": true,
+   "baseRating": 4.7,
+   "dishes": [
+    {
+     "id": "d66",
+     "name": "蟹粉小笼",
+     "price": 32,
+     "desc": "薄皮兜汤，蟹香鲜甜",
+     "tags": [
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.8,
+     "recommend": 97
+    },
+    {
+     "id": "d67",
+     "name": "虾肉馄饨",
+     "price": 22,
+     "desc": "高汤清鲜，虾仁弹嫩",
+     "tags": [
+      "鲜",
+      "清淡"
+     ],
+     "rating": 4.6,
+     "recommend": 92
+    }
+   ]
+  },
+  {
+   "id": "r34",
+   "name": "江南面档",
+   "category": "xiaochi",
+   "district": "binjiang",
+   "address": "滨盛路 1467 号",
+   "lng": 120.215,
+   "lat": 30.202,
+   "avgPrice": 26,
+   "phone": "0571-88210134",
+   "hours": "06:00-21:30",
+   "tags": [
+    "早餐",
+    "午餐",
+    "一人食"
+   ],
+   "hue": 96,
+   "status": "open",
+   "baseRating": 4.6,
+   "dishes": [
+    {
+     "id": "d68",
+     "name": "片儿川",
+     "price": 24,
+     "desc": "雪菜笋片肉片，汤鲜面滑",
+     "tags": [
+      "鲜",
+      "招牌"
+     ],
+     "rating": 4.7,
+     "recommend": 95
+    },
+    {
+     "id": "d69",
+     "name": "虾爆鳝面",
+     "price": 38,
+     "desc": "河虾与鳝丝双浇头",
+     "tags": [
+      "鲜",
+      "咸香"
+     ],
+     "rating": 4.6,
+     "recommend": 92
+    }
+   ]
   }
+ ],
+ "itemImages": {
+  "restaurants": {
+   "r1": "assets/food/restaurants/r1.jpg",
+   "r2": "assets/food/restaurants/r2.jpg",
+   "r3": "assets/food/restaurants/r3.jpg",
+   "r4": "assets/food/restaurants/r4.jpg",
+   "r5": "assets/food/restaurants/r5.jpg",
+   "r6": "assets/food/restaurants/r6.jpg",
+   "r7": "assets/food/restaurants/r7.jpg",
+   "r8": "assets/food/restaurants/r8.jpg",
+   "r9": "assets/food/restaurants/r9.jpg",
+   "r10": "assets/food/restaurants/r10.jpg",
+   "r11": "assets/food/restaurants/r11.jpg",
+   "r12": "assets/food/restaurants/r12.jpg",
+   "r13": "assets/food/restaurants/r13.jpg",
+   "r14": "assets/food/restaurants/r14.jpg",
+   "r15": "assets/food/restaurants/r15.jpg",
+   "r16": "assets/food/restaurants/r16.jpg",
+   "r17": "assets/food/restaurants/r17.jpg",
+   "r18": "assets/food/restaurants/r18.jpg",
+   "r19": "assets/food/restaurants/r19.jpg",
+   "r20": "assets/food/restaurants/r20.jpg",
+   "r21": "assets/food/restaurants/r21.jpg",
+   "r22": "assets/food/restaurants/r22.jpg",
+   "r23": "assets/food/restaurants/r23.jpg",
+   "r24": "assets/food/restaurants/r24.jpg",
+   "r25": "assets/food/restaurants/r25.jpg",
+   "r26": "assets/food/restaurants/r26.jpg",
+   "r27": "assets/food/restaurants/r27.jpg",
+   "r28": "assets/food/restaurants/r28.jpg",
+   "r29": "assets/food/restaurants/r29.jpg",
+   "r30": "assets/food/restaurants/r30.jpg",
+   "r31": "assets/food/restaurants/r31.jpg",
+   "r32": "assets/food/restaurants/r32.jpg",
+   "r33": "assets/food/restaurants/r33.jpg",
+   "r34": "assets/food/restaurants/r34.jpg"
+  },
+  "dishes": {
+   "d1": "assets/food/dishes/d1.jpg",
+   "d2": "assets/food/dishes/d2.jpg",
+   "d3": "assets/food/dishes/d3.jpg",
+   "d4": "assets/food/dishes/d4.jpg",
+   "d5": "assets/food/dishes/d5.jpg",
+   "d6": "assets/food/dishes/d6.jpg",
+   "d7": "assets/food/dishes/d7.jpg",
+   "d8": "assets/food/dishes/d8.jpg",
+   "d9": "assets/food/dishes/d9.jpg",
+   "d10": "assets/food/dishes/d10.jpg",
+   "d11": "assets/food/dishes/d11.jpg",
+   "d12": "assets/food/dishes/d12.jpg",
+   "d13": "assets/food/dishes/d13.jpg",
+   "d14": "assets/food/dishes/d14.jpg",
+   "d15": "assets/food/dishes/d15.jpg",
+   "d16": "assets/food/dishes/d16.jpg",
+   "d17": "assets/food/dishes/d17.jpg",
+   "d18": "assets/food/dishes/d18.jpg",
+   "d19": "assets/food/dishes/d19.jpg",
+   "d20": "assets/food/dishes/d20.jpg",
+   "d21": "assets/food/dishes/d21.jpg",
+   "d22": "assets/food/dishes/d22.jpg",
+   "d23": "assets/food/dishes/d23.jpg",
+   "d24": "assets/food/dishes/d24.jpg",
+   "d25": "assets/food/dishes/d25.jpg",
+   "d26": "assets/food/dishes/d26.jpg",
+   "d27": "assets/food/dishes/d27.jpg",
+   "d28": "assets/food/dishes/d28.jpg",
+   "d29": "assets/food/dishes/d29.jpg",
+   "d30": "assets/food/dishes/d30.jpg",
+   "d31": "assets/food/dishes/d31.jpg",
+   "d32": "assets/food/dishes/d32.jpg",
+   "d33": "assets/food/dishes/d33.jpg",
+   "d34": "assets/food/dishes/d34.jpg",
+   "d35": "assets/food/dishes/d35.jpg",
+   "d36": "assets/food/dishes/d36.jpg",
+   "d37": "assets/food/dishes/d37.jpg",
+   "d38": "assets/food/dishes/d38.jpg",
+   "d39": "assets/food/dishes/d39.jpg",
+   "d40": "assets/food/dishes/d40.jpg",
+   "d41": "assets/food/dishes/d41.jpg",
+   "d42": "assets/food/dishes/d42.jpg",
+   "d43": "assets/food/dishes/d43.jpg",
+   "d44": "assets/food/dishes/d44.jpg",
+   "d45": "assets/food/dishes/d45.jpg",
+   "d46": "assets/food/dishes/d46.jpg",
+   "d47": "assets/food/dishes/d47.jpg",
+   "d48": "assets/food/dishes/d48.jpg",
+   "d49": "assets/food/dishes/d49.jpg",
+   "d50": "assets/food/dishes/d50.jpg",
+   "d51": "assets/food/dishes/d51.jpg",
+   "d52": "assets/food/dishes/d52.jpg",
+   "d53": "assets/food/dishes/d53.jpg",
+   "d54": "assets/food/dishes/d54.jpg",
+   "d55": "assets/food/dishes/d55.jpg",
+   "d56": "assets/food/dishes/d56.jpg",
+   "d57": "assets/food/dishes/d57.jpg",
+   "d58": "assets/food/dishes/d58.jpg",
+   "d59": "assets/food/dishes/d59.jpg",
+   "d60": "assets/food/dishes/d60.jpg",
+   "d61": "assets/food/dishes/d61.jpg",
+   "d62": "assets/food/dishes/d62.jpg",
+   "d63": "assets/food/dishes/d63.jpg",
+   "d64": "assets/food/dishes/d64.jpg",
+   "d65": "assets/food/dishes/d65.jpg",
+   "d66": "assets/food/dishes/d66.jpg",
+   "d67": "assets/food/dishes/d67.jpg",
+   "d68": "assets/food/dishes/d68.jpg",
+   "d69": "assets/food/dishes/d69.jpg"
+  },
+  "guides": {
+   "g1": "assets/food/guides/g1.jpg",
+   "g2": "assets/food/guides/g2.jpg",
+   "g3": "assets/food/guides/g3.jpg",
+   "g4": "assets/food/guides/g4.jpg",
+   "g5": "assets/food/guides/g5.jpg",
+   "g6": "assets/food/guides/g6.jpg",
+   "g7": "assets/food/guides/g7.jpg",
+   "g8": "assets/food/guides/g8.jpg",
+   "g9": "assets/food/guides/g9.jpg",
+   "g10": "assets/food/guides/g10.jpg",
+   "g11": "assets/food/guides/g11.jpg"
+  }
+ }
 }

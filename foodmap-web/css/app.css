@@ -321,7 +321,6 @@ a.fr-card:hover, .fr-card.hoverable:hover { transform: translateY(-3px); box-sha
 .announcement-type { display: inline-flex; width: fit-content; align-items: center; justify-content: center; min-width: 70px; padding: 3px 9px; border-radius: 5px; background: #f0f2f5; color: var(--ink-2); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .announcement-type.type-new_store { background: #e9f8f1; color: #147a4c; }
 .announcement-type.type-new_product { background: #fff1ee; color: #c53e26; }
-.announcement-type.type-promotion { background: #fff6dd; color: #9a6200; }
 .announcement-type.type-event { background: #edf4ff; color: #2867bc; }
 .announcement-type.type-service { background: #f2efff; color: #6650a8; }
 .announcement-copy { min-width: 0; display: flex; flex-direction: column; }
@@ -345,29 +344,6 @@ a.fr-card:hover, .fr-card.hoverable:hover { transform: translateY(-3px); box-sha
 .table-actions { white-space: nowrap; }
 .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: end; }
 .check-field { display: flex; align-items: center; gap: 7px; min-height: 42px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
-
-/* ============ 优惠券（撕票） ============ */
-.coupon-ticket {
-  position: relative; display: flex; background: #fff; border-radius: var(--radius);
-  box-shadow: var(--shadow-s); border: 1px solid var(--line); overflow: hidden;
-}
-.coupon-left {
-  flex: none; width: 118px; padding: 16px 10px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; color: #fff; text-align: center;
-  background: linear-gradient(150deg, var(--brand), #ff8f5e);
-  border-right: 2px dashed rgba(255, 255, 255, .7);
-}
-.coupon-left .val { font-size: 24px; font-weight: 900; line-height: 1.15; }
-.coupon-left .cond { font-size: 11.5px; opacity: .9; margin-top: 3px; }
-.coupon-ticket.gift .coupon-left { background: linear-gradient(150deg, var(--purple), #b18cff); }
-.coupon-ticket.discount .coupon-left { background: linear-gradient(150deg, var(--blue), #6db3ff); }
-.coupon-ticket.voucher .coupon-left { background: linear-gradient(150deg, var(--green), #4ecf95); }
-.coupon-right { flex: 1; padding: 13px 15px; display: flex; flex-direction: column; gap: 4px; }
-.coupon-right .ttl { font-weight: 700; font-size: 15px; }
-.coupon-right .meta { font-size: 12.5px; color: var(--ink-3); }
-.coupon-right .ops { margin-top: auto; display: flex; align-items: center; gap: 10px; padding-top: 8px; }
-.stock-bar { height: 5px; border-radius: 3px; background: #f0f2f5; overflow: hidden; width: 120px; }
-.stock-bar i { display: block; height: 100%; background: var(--brand); border-radius: 3px; }
 
 /* ============ 点评 ============ */
 .review-item { padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; }
@@ -922,8 +898,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
   .section-title { font-size: 17.5px; }
   .page { padding: 12px 12px 44px; }
   .modal-mask { padding: 10px; }.modal { max-height: calc(100dvh - 20px); padding: 20px 16px; }
-  .coupon-left { width: 96px; }
-  .coupon-left .val { font-size: 19px; }
   .stat-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .dish-row .cover.small { width: 58px; height: 58px; }
   .editorial-page-head { padding-top: 5px; margin-bottom: 18px; }

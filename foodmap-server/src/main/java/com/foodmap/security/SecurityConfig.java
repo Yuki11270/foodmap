@@ -20,7 +20,7 @@ public class SecurityConfig {
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a->a
                 .requestMatchers("/api/auth/**","/api/public/**","/","/index.html","/css/**","/js/**","/vendor/**","/assets/**","/h2-console/**").permitAll()
-                .requestMatchers(HttpMethod.GET,"/api/restaurants/**","/api/dishes/**","/api/guides/**","/api/promotions/**","/api/announcements/**","/api/search","/api/recommendations/**").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/restaurants/**","/api/dishes/**","/api/guides/**","/api/announcements/**","/api/search","/api/recommendations/**").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(f, UsernamePasswordAuthenticationFilter.class).build();
     }

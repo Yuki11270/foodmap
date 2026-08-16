@@ -12,53 +12,8 @@
 
   /* ---------- 食物图片映射：离线 Mock 也使用与编号对应的本地素材 ---------- */
   var FOOD_IMAGE_DIRS = { restaurant: 'restaurants', dish: 'dishes', guide: 'guides' };
-  var FOOD_IMAGE_OVERRIDES = {
-    restaurant: {
-      /* 按菜系与场景重新编排现有素材；每个条目使用唯一图片路径。 */
-      r1: 'assets/food/restaurants/r16.jpg',
-      r2: 'assets/food/restaurants/r18.jpg',
-      r3: 'assets/food/xiangcai.jpg',
-      r4: 'assets/food/restaurants/r24.jpg',
-      r5: 'assets/food/restaurants/r3.jpg',
-      r6: 'assets/food/restaurants/r6.jpg',
-      r7: 'assets/food/restaurants/r27.jpg',
-      r8: 'assets/food/restaurants/r8.jpg',
-      r9: 'assets/food/restaurants/r31.jpg',
-      r10: 'assets/food/restaurants/r14.jpg',
-      r11: 'assets/food/restaurants/r1.jpg',
-      r12: 'assets/food/restaurants/r12.jpg',
-      r13: 'assets/food/xiaochi.jpg',
-      r14: 'assets/food/restaurants/r10.jpg',
-      r15: 'assets/food/restaurants/r15.jpg',
-      r16: 'assets/food/chuancai.jpg',
-      r17: 'assets/food/restaurants/r2.jpg',
-      r18: 'assets/food/restaurants/r5.jpg',
-      r19: 'assets/food/restaurants/r20.jpg',
-      r20: 'assets/food/restaurants/r19.jpg',
-      r21: 'assets/food/restaurants/r21.jpg',
-      r22: 'assets/food/restaurants/r22.jpg',
-      r23: 'assets/food/restaurants/r23.jpg',
-      r24: 'assets/food/restaurants/r4.jpg',
-      r25: 'assets/food/restaurants/r25.jpg',
-      r26: 'assets/food/restaurants/r26.jpg',
-      r27: 'assets/food/restaurants/r28.jpg',
-      r28: 'assets/food/restaurants/r7.jpg',
-      r29: 'assets/food/restaurants/r29.jpg',
-      r30: 'assets/food/restaurants/r30.jpg',
-      r31: 'assets/food/restaurants/r9.jpg',
-      r32: 'assets/food/restaurants/r32.jpg',
-      r33: 'assets/food/restaurants/r33.jpg',
-      r34: 'assets/food/restaurants/r11.jpg'
-    },
-    dish: {
-      /* d36 原文件是商场外景，改用含火锅与牛肉片的分类素材。 */
-      d36: 'assets/food/huoguo.jpg'
-    },
-    guide: {
-      g6: 'assets/food/restaurants/r17.jpg',
-      g7: 'assets/food/kafei.jpg'
-    }
-  };
+  /* 本地素材已按名称一一对应（r1.jpg=巷里川味馆、d1.jpg=水煮鱼……），无需再错位重排。 */
+  var FOOD_IMAGE_OVERRIDES = {};
   function localFoodImage(type, id) {
     var override = FOOD_IMAGE_OVERRIDES[type] && FOOD_IMAGE_OVERRIDES[type][id];
     if (override) return override;
@@ -272,51 +227,6 @@
       '</a>'
   });
 
-  /* ---------- 优惠券（撕票样式） ---------- */
-  Vue.component('coupon-ticket', {
-    props: { p: Object },
-    computed: {
-      s: function () { return window.store; },
-      rest: function () { return window.store.restaurantById(this.p.restaurantId); },
-      status: function () { return window.store.promoStatus(this.p); },
-      left: function () { return this.p.stock - this.p.claimed; },
-      pct: function () { return Math.round((this.claimedRatio()) * 100); },
-      cls: function () {
-        return { FULL_REDUCTION: '', DISCOUNT: 'discount', VOUCHER: 'voucher', GIFT: 'gift' }[this.p.type] || '';
-      },
-      valText: function () {
-        if (this.p.type === 'FULL_REDUCTION') return '¥' + this.p.discountValue;
-        if (this.p.type === 'DISCOUNT') return (this.p.discountValue * 10) + ' 折';
-        if (this.p.type === 'VOUCHER') return '¥' + this.p.discountValue;
-        return '赠品';
-      },
-      condText: function () {
-        if (this.p.type === 'GIFT') return this.p.discountValue;
-        return this.p.threshold > 0 ? '满 ' + this.p.threshold + ' 可用' : '无门槛';
-      },
-      endText: function () { return new Date(this.p.endAt).toLocaleDateString('zh-CN') + ' 截止'; },
-      claimed: function () { return window.store.claimCount(this.p.id) > 0; }
-    },
-    methods: {
-      claimedRatio: function () { return this.p.stock ? this.p.claimed / this.p.stock : 1; },
-      claim: function () { window.store.claimPromotion(this.p.id); }
-    },
-    template:
-      '<div class="coupon-ticket" :class="cls">' +
-      '  <div class="coupon-left"><div class="val">{{ valText }}</div><div class="cond">{{ condText }}</div></div>' +
-      '  <div class="coupon-right">' +
-      '    <div class="ttl">{{ p.title }}</div>' +
-      '    <div class="meta">{{ rest ? rest.name : "" }} · {{ endText }}</div>' +
-      '    <div class="ops">' +
-      '      <span class="stock-bar"><i :style="{width: pct + \'%\'}"></i></span>' +
-      '      <span class="meta">剩余 {{ left }}</span>' +
-      '      <button v-if="status === \'进行中\'" class="btn btn-primary btn-sm" style="margin-left:auto" :disabled="claimed && s.claimCount(p.id) >= p.perUserLimit" @click="claim">{{ claimed ? "再领一张" : "领取" }}</button>' +
-      '      <span v-else class="pill gray" style="margin-left:auto">{{ status }}</span>' +
-      '    </div>' +
-      '  </div>' +
-      '</div>'
-  });
-
   /* ---------- 头像（测试头像目录优先，用户上传的 dataURL 保留） ---------- */
   var TEST_AVATAR_DIR = 'assets/test-avatars/';
   var TEST_AVATAR_BY_ID = {
@@ -391,9 +301,9 @@
         current: 0, timer: null, paused: false, visible: !document.hidden, touchStartX: 0,
         reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         slides: [
-          { title: '发现城市里的每一种好味道', desc: '从一张餐桌开始，寻找值得专程前往的美食', action: '立即探索', href: '#/restaurants', image: 'assets/food/hero/hero-699pic-salad.jpg', alt: '餐桌上摆放的彩色蔬菜沙拉' },
-          { title: '把餐厅的灯光，也收藏进城市地图', desc: '根据菜系、预算和浏览偏好推荐餐厅与菜品', action: '查看推荐', target: 'home-recommendations', image: 'assets/food/hero/hero-699pic-interior.jpg', alt: '暖色灯光下的现代餐厅空间' },
-          { title: '跟着本地食客去探店', desc: '一份烤乳鸽，也可以成为专程前往的理由', action: '浏览攻略', href: '#/guides', image: 'assets/food/hero/hero-699pic-roast.jpg', alt: '木盘上的烤乳鸽' }
+          { title: '发现城市里的每一种好味道', desc: '从一张餐桌开始，寻找值得专程前往的美食', action: '立即探索', href: '#/restaurants', image: 'assets/food/hero/hero-salad.jpg', alt: '餐桌上摆放的彩色蔬菜沙拉' },
+          { title: '把餐厅的灯光，也收藏进城市地图', desc: '根据菜系、预算和浏览偏好推荐餐厅与菜品', action: '查看推荐', target: 'home-recommendations', image: 'assets/food/hero/hero-interior.jpg', alt: '暖色灯光下的现代餐厅空间' },
+          { title: '跟着本地食客去探店', desc: '一份烤乳鸽，也可以成为专程前往的理由', action: '浏览攻略', href: '#/guides', image: 'assets/food/hero/hero-roast.jpg', alt: '木盘上的烤乳鸽' }
         ]
       };
     },

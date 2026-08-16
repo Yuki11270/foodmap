@@ -8,6 +8,7 @@ const { JSDOM } = require('jsdom');
 
 const ROUTES_GUEST = [
   ['#/', '精选美食攻略'],
+  ['#/announcements', '公告中心'],
   ['#/restaurants', '餐厅列表'],
   ['#/restaurants/r1', '巷里川味馆'],
   ['#/restaurants/r4', '鮨一·寿司割烹'],
@@ -19,6 +20,8 @@ const ROUTES_GUEST = [
   ['#/profile', '精选美食攻略'],           // 游客 → 回退首页
   ['#/admin', '没有访问该页面的权限'],
   ['#/merchant', '没有访问该页面的权限'],
+  ['#/promotions', '页面不存在'],
+  ['#/merchant/promotions', '页面不存在'],
   ['#/not-exists', '页面不存在']
 ];
 const ROUTES_MERCHANT = [
@@ -29,6 +32,7 @@ const ROUTES_MERCHANT = [
 ];
 const ROUTES_ADMIN = [
   ['#/admin', '数据看板'],
+  ['#/admin/announcements', '公告管理'],
   ['#/admin/audits', '内容审核'],
   ['#/admin/users', '用户管理'],
   ['#/admin/tags', '分类与标签']
@@ -82,6 +86,7 @@ async function main() {
   win.store.login('user1', '123456');
   await check('#/profile', '个人资料', 'user1');
   await check('#/admin', '没有访问该页面的权限', 'user1');
+  await check('#/admin/announcements', '没有访问该页面的权限', 'user1');
   await check('#/merchant', '没有访问该页面的权限', 'user1');
   win.store.logout();
 

@@ -40,7 +40,7 @@ public class StateStore {
         migrateRestaurantLocations();
         migrateFoodCatalog();
         migrateAnnouncements();
-        migrateCouponCodes();
+        removeRetiredState();
         hashSeedPasswords();
     }
 
@@ -136,31 +136,59 @@ public class StateStore {
         }
     }
 
-    private void migrateCouponCodes() {
-        ObjectNode states = state.with("USER_STATE");
-        states.fields().forEachRemaining(userEntry -> {
-            ObjectNode userState = (ObjectNode) userEntry.getValue();
-            ObjectNode couponCodes = userState.with("couponCodes");
-            userState.withArray("usedClaims");
-            userState.with("claims").fields().forEachRemaining(claim -> {
-                ArrayNode coupons = couponCodes.withArray(claim.getKey());
-                int expected = claim.getValue().asInt();
-                while (coupons.size() < expected) {
-                    int index = coupons.size() + 1;
-                    ObjectNode coupon = coupons.addObject();
-                    coupon.put("code", legacyCouponCode(userEntry.getKey(), claim.getKey(), index));
-                    coupon.put("status", "unused");
-                    coupon.put("claimedAt", System.currentTimeMillis());
-                }
-            });
+    private void removeRetiredState() {
+        state.remove("PROMOTIONS");
+
+        Set<String> itemTypes = Set.of("restaurant", "dish", "guide", "review");
+        Set<String> actions = Set.of("view", "search_click", "like", "favorite", "checkin", "review", "rating", "dislike");
+        removeArrayEntries("BEHAVIORS", item ->
+                !itemTypes.contains(item.path("itemType").asText())
+                        || !actions.contains(item.path("action").asText()));
+
+        state.with("USER_STATE").fields().forEachRemaining(entry -> {
+            if (entry.getValue() instanceof ObjectNode userState) {
+                userState.remove("claims");
+                userState.remove("couponCodes");
+                userState.remove("usedClaims");
+            }
         });
+
+        Set<String> auditTypes = Set.of("review", "guide", "restaurant", "dish", "merchant");
+        removeArrayEntries("AUDIT_LOGS", item ->
+                !auditTypes.contains(item.path("targetType").asText()));
+        state.with("_seq").remove("promotion");
+
+        Set<String> announcementTypes = Set.of("new_store", "new_product", "event", "service");
+        for (JsonNode item : state.withArray("ANNOUNCEMENTS")) {
+            if (!(item instanceof ObjectNode announcement)) continue;
+            boolean shippedLegacyAnnouncement = "a3".equals(announcement.path("id").asText())
+                    && (!announcementTypes.contains(announcement.path("type").asText())
+                    || announcement.path("title").asText().contains("优惠券"));
+            if (shippedLegacyAnnouncement) {
+                announcement.put("type", "service")
+                        .put("title", "本周榜单｜人气餐厅与高分菜品已更新")
+                        .put("summary", "热门、性价比和新锐榜单同步更新，发现更多附近好店。")
+                        .put("content", "本周榜单已更新，打开餐厅列表即可按菜系、商圈、评分和价格筛选，找到适合你的下一站。")
+                        .put("link", "#/restaurants");
+            } else if (!announcementTypes.contains(announcement.path("type").asText())) {
+                announcement.put("type", "event");
+            }
+            String link = announcement.path("link").asText("");
+            if (link.matches("(?i)#/(?:merchant/)?promotions?(?:[/?#].*)?")) {
+                announcement.put("link", "#/announcements");
+            }
+        }
+    }
+
+    private void removeArrayEntries(String collection, java.util.function.Predicate<JsonNode> retired) {
+        ArrayNode items = state.withArray(collection);
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (retired.test(items.get(i))) items.remove(i);
+        }
     }
 
     private void migrateAnnouncements() {
-        if (state.has("ANNOUNCEMENTS")) {
-            migrateLegacyCouponAnnouncement();
-            return;
-        }
+        if (state.has("ANNOUNCEMENTS")) return;
         long now = System.currentTimeMillis();
         ArrayNode announcements = state.putArray("ANNOUNCEMENTS");
         addAnnouncement(announcements, "a1", "new_store", "新店开张｜江南粤味馆入驻 FoodMap",
@@ -187,29 +215,12 @@ public class StateStore {
                 .putNull("publishAt").putNull("expireAt").put("createdAt", now).put("updatedAt", now);
     }
 
-    private void migrateLegacyCouponAnnouncement() {
-        findOptional("ANNOUNCEMENTS", "a3").ifPresent(item -> {
-            if (item.path("title").asText().contains("优惠券")) {
-                item.put("type", "service")
-                        .put("title", "本周榜单｜人气餐厅与高分菜品已更新")
-                        .put("summary", "热门、性价比和新锐榜单同步更新，发现更多附近好店。")
-                        .put("content", "本周榜单已更新，打开餐厅列表即可按菜系、商圈、评分和价格筛选，找到适合你的下一站。")
-                        .put("link", "#/restaurants");
-            }
-        });
-    }
-
     private void addAnnouncement(ArrayNode target, String id, String type, String title, String summary,
                                  String content, String link, boolean pinned, long publishAt, long expireAt) {
         ObjectNode item = target.addObject();
         item.put("id", id).put("type", type).put("title", title).put("summary", summary).put("content", content)
                 .put("link", link).put("status", "published").put("pinned", pinned)
                 .put("publishAt", publishAt).put("expireAt", expireAt).put("createdAt", publishAt).put("updatedAt", publishAt);
-    }
-
-    private String legacyCouponCode(String userId, String promotionId, int index) {
-        String raw = Integer.toUnsignedString(Objects.hash(userId, promotionId, index), 36).toUpperCase(Locale.ROOT);
-        return "FM-" + raw + "-" + index;
     }
 
     private Map<String, String> imageMap(ObjectNode images) {

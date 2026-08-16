@@ -215,22 +215,6 @@
     { id: 'g11', userId: 'u1', title: '待审核：湘菜馆探店实录', content: '湘江人家的剁椒鱼头确实不错，详细测评待补充……', coverEmoji: '🥘', hue: 5, tags: ['辣'], restaurantIds: ['r3'], viewCount: 0, likeCount: 0, auditStatus: 'pending', createdAt: daysAgo(0.3) }
   ];
 
-  /* ---------- 优惠活动（§5.4 四种类型全覆盖） ---------- */
-  var PROMOTIONS = [
-    { id: 'p1', restaurantId: 'r1', type: 'FULL_REDUCTION', title: '满 100 减 20', threshold: 100, discountValue: 20, stock: 200, claimed: 87, startAt: daysAgo(10), endAt: daysAgo(-20), perUserLimit: 1, status: 'on' },
-    { id: 'p2', restaurantId: 'r2', type: 'DISCOUNT', title: '工作日午餐 8 折', threshold: 0, discountValue: 0.8, stock: 500, claimed: 213, startAt: daysAgo(15), endAt: daysAgo(-30), perUserLimit: 2, status: 'on' },
-    { id: 'p3', restaurantId: 'r4', type: 'VOUCHER', title: '50 元代金券（满 200 可用）', threshold: 200, discountValue: 50, stock: 100, claimed: 46, startAt: daysAgo(5), endAt: daysAgo(-15), perUserLimit: 1, status: 'on' },
-    { id: 'p4', restaurantId: 'r7', type: 'GIFT', title: '到店打卡送杨枝甘露', threshold: 0, discountValue: '杨枝甘露一份', stock: 80, claimed: 31, startAt: daysAgo(7), endAt: daysAgo(-14), perUserLimit: 1, status: 'on' },
-    { id: 'p5', restaurantId: 'r5', type: 'FULL_REDUCTION', title: '满 200 减 40（茶市专享）', threshold: 200, discountValue: 40, stock: 150, claimed: 22, startAt: daysAgo(3), endAt: daysAgo(-25), perUserLimit: 1, status: 'on' },
-    { id: 'p6', restaurantId: 'r6', type: 'GIFT', title: '夜宵时段送烤茄子', threshold: 0, discountValue: '烤茄子一份', stock: 60, claimed: 58, startAt: daysAgo(20), endAt: daysAgo(-5), perUserLimit: 1, status: 'on' },
-    { id: 'p7', restaurantId: 'r9', type: 'VOUCHER', title: '5 元无门槛券', threshold: 0, discountValue: 5, stock: 300, claimed: 300, startAt: daysAgo(12), endAt: daysAgo(-10), perUserLimit: 2, status: 'on' },
-    { id: 'p8', restaurantId: 'r8', type: 'DISCOUNT', title: '美式咖啡第二杯半价', threshold: 0, discountValue: 0.75, stock: 100, claimed: 12, startAt: daysAgo(-3), endAt: daysAgo(-30), perUserLimit: 1, status: 'on' },
-    { id: 'p9', restaurantId: 'r3', type: 'FULL_REDUCTION', title: '【已过期】满 80 减 15', threshold: 80, discountValue: 15, stock: 100, claimed: 76, startAt: daysAgo(40), endAt: daysAgo(5), perUserLimit: 1, status: 'on' },
-    { id: 'p10', restaurantId: 'r11', type: 'GIFT', title: '【未开始】开业送冰粉', threshold: 0, discountValue: '红糖冰粉一份', stock: 120, claimed: 0, startAt: daysAgo(-2), endAt: daysAgo(-30), perUserLimit: 1, status: 'on' },
-    { id: 'p11', restaurantId: 'r12', type: 'VOUCHER', title: '【已下架】30 元代金券', threshold: 100, discountValue: 30, stock: 50, claimed: 10, startAt: daysAgo(9), endAt: daysAgo(-20), perUserLimit: 1, status: 'off' },
-    { id: 'p12', restaurantId: 'r2', type: 'FULL_REDUCTION', title: '满 150 减 30（夜宵场）', threshold: 150, discountValue: 30, stock: 180, claimed: 95, startAt: daysAgo(8), endAt: daysAgo(-18), perUserLimit: 1, status: 'on' }
-  ];
-
   /* ---------- 平台公告（由平台管理员统一发布） ---------- */
   var ANNOUNCEMENTS = [
     { id: 'a1', type: 'new_store', title: '新店开张｜江南粤味馆入驻 FoodMap', summary: '地道广府风味来到大学城，开业期间到店打卡可领取限定小食。', content: '江南粤味馆现已正式入驻 FoodMap。主打现点现蒸的广式点心与每日慢煲老火汤，开业首周到店完成打卡，即有机会领取限定小食。', link: '#/restaurants/r14', status: 'published', pinned: true, publishAt: daysAgo(0.5), expireAt: daysAgo(-20), createdAt: daysAgo(1), updatedAt: daysAgo(0.5) },
@@ -241,7 +225,7 @@
   ];
 
   /* ---------- 用户行为种子（驱动协同过滤） ---------- */
-  // action: view/search_click/like/favorite/claim/checkin/review/rating/dislike
+  // action: view/search_click/like/favorite/checkin/review/rating/dislike
   var BEHAVIORS = []; // { userId, itemType, itemId, action, rating?, at }
   function behave(uid, type, iid, action, days, rating) {
     BEHAVIORS.push({ userId: uid, itemType: type, itemId: iid, action: action, rating: rating || null, at: daysAgo(days) });
@@ -297,17 +281,10 @@
       behave(uid, 'dish', did, 'view', 1 + idx);
     });
   });
-  // 优惠领取行为
-  behave('u1', 'promotion', 'p1', 'claim', 6);
-  behave('u1', 'promotion', 'p12', 'claim', 5);
-  behave('u4', 'promotion', 'p3', 'claim', 4);
-  behave('u7', 'promotion', 'p4', 'claim', 3);
-  behave('u10', 'promotion', 'p7', 'claim', 10);
-
   /* ---------- 初始用户状态（interaction 表对应：当前有效状态） ---------- */
-  var USER_STATE = {}; // userId -> { favorites:{restaurant:[],dish:[],guide:[]}, likes:{review:[],guide:[]}, dislikes:[], checkins:[], claims:{promotionId:count}, usedClaims:[] }
+  var USER_STATE = {}; // userId -> { favorites:{restaurant:[],dish:[],guide:[]}, likes:{review:[],guide:[]}, dislikes:[], checkins:[], history:[] }
   function blankUserState() {
-    return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], claims: {}, usedClaims: [], history: [] };
+    return { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], history: [] };
   }
   USERS.forEach(function (u) { USER_STATE[u.id] = blankUserState(); });
   Object.keys(favPlan).forEach(function (uid) {
@@ -322,11 +299,6 @@
   USER_STATE.u1.likes.guide = ['g6'];
   USER_STATE.u4.likes.guide = ['g2'];
   USER_STATE.u10.likes.review = ['rv1'];
-  USER_STATE.u1.claims = { p1: 1, p12: 1 };
-  USER_STATE.u4.claims = { p3: 1 };
-  USER_STATE.u7.claims = { p4: 1 };
-  USER_STATE.u10.claims = { p7: 1 };
-
   /* ---------- 商家入驻申请（FR-B07） ---------- */
   var MERCHANT_APPS = [
     { id: 'ma1', userId: 'u7', name: '鲜味坊餐饮', phone: '13800001111', category: 'yuecai', license: '91330100MA27XX2A1B', status: 'pending', createdAt: daysAgo(1) }
@@ -339,10 +311,10 @@
   window.DB = {
     CITY: CITY, CITIES: CITIES, DISTRICTS: DISTRICTS, CATEGORIES: CATEGORIES, TAGS: TAGS,
     USERS: USERS, MERCHANTS: MERCHANTS, RESTAURANTS: RESTAURANTS, DISHES: DISHES,
-    REVIEWS: REVIEWS, GUIDES: GUIDES, PROMOTIONS: PROMOTIONS, ANNOUNCEMENTS: ANNOUNCEMENTS,
+    REVIEWS: REVIEWS, GUIDES: GUIDES, ANNOUNCEMENTS: ANNOUNCEMENTS,
     BEHAVIORS: BEHAVIORS, USER_STATE: USER_STATE,
     MERCHANT_APPS: MERCHANT_APPS, AUDIT_LOGS: AUDIT_LOGS,
     CLUSTERS: CLUSTERS,
-    _seq: { review: reviewSeq, dish: DISHES.length, restaurant: RESTAURANTS.length, guide: GUIDES.length, promotion: PROMOTIONS.length, announcement: ANNOUNCEMENTS.length, user: 10, merchantApp: 1, merchant: 2 }
+    _seq: { review: reviewSeq, dish: DISHES.length, restaurant: RESTAURANTS.length, guide: GUIDES.length, announcement: ANNOUNCEMENTS.length, user: 10, merchantApp: 1, merchant: 2 }
   };
 })();

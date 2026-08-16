@@ -1466,176 +1466,6 @@
       "createdAt": 1785268580849
     }
   ],
-  "PROMOTIONS": [
-    {
-      "id": "p1",
-      "restaurantId": "r1",
-      "type": "FULL_REDUCTION",
-      "title": "满 100 减 20",
-      "threshold": 100,
-      "discountValue": 20,
-      "stock": 200,
-      "claimed": 87,
-      "startAt": 1784430500849,
-      "endAt": 1787022500849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p2",
-      "restaurantId": "r2",
-      "type": "DISCOUNT",
-      "title": "工作日午餐 8 折",
-      "threshold": 0,
-      "discountValue": 0.8,
-      "stock": 500,
-      "claimed": 213,
-      "startAt": 1783998500849,
-      "endAt": 1787886500849,
-      "perUserLimit": 2,
-      "status": "on"
-    },
-    {
-      "id": "p3",
-      "restaurantId": "r4",
-      "type": "VOUCHER",
-      "title": "50 元代金券（满 200 可用）",
-      "threshold": 200,
-      "discountValue": 50,
-      "stock": 100,
-      "claimed": 46,
-      "startAt": 1784862500849,
-      "endAt": 1786590500849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p4",
-      "restaurantId": "r7",
-      "type": "GIFT",
-      "title": "到店打卡送杨枝甘露",
-      "threshold": 0,
-      "discountValue": "杨枝甘露一份",
-      "stock": 80,
-      "claimed": 31,
-      "startAt": 1784689700849,
-      "endAt": 1786504100849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p5",
-      "restaurantId": "r5",
-      "type": "FULL_REDUCTION",
-      "title": "满 200 减 40（茶市专享）",
-      "threshold": 200,
-      "discountValue": 40,
-      "stock": 150,
-      "claimed": 22,
-      "startAt": 1785035300849,
-      "endAt": 1787454500849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p6",
-      "restaurantId": "r6",
-      "type": "GIFT",
-      "title": "夜宵时段送烤茄子",
-      "threshold": 0,
-      "discountValue": "烤茄子一份",
-      "stock": 60,
-      "claimed": 58,
-      "startAt": 1783566500849,
-      "endAt": 1785726500849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p7",
-      "restaurantId": "r9",
-      "type": "VOUCHER",
-      "title": "5 元无门槛券",
-      "threshold": 0,
-      "discountValue": 5,
-      "stock": 300,
-      "claimed": 300,
-      "startAt": 1784257700849,
-      "endAt": 1786158500849,
-      "perUserLimit": 2,
-      "status": "on"
-    },
-    {
-      "id": "p8",
-      "restaurantId": "r8",
-      "type": "DISCOUNT",
-      "title": "美式咖啡第二杯半价",
-      "threshold": 0,
-      "discountValue": 0.75,
-      "stock": 100,
-      "claimed": 12,
-      "startAt": 1785553700849,
-      "endAt": 1787886500849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p9",
-      "restaurantId": "r3",
-      "type": "FULL_REDUCTION",
-      "title": "【已过期】满 80 减 15",
-      "threshold": 80,
-      "discountValue": 15,
-      "stock": 100,
-      "claimed": 76,
-      "startAt": 1781838500849,
-      "endAt": 1784862500849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p10",
-      "restaurantId": "r11",
-      "type": "GIFT",
-      "title": "【未开始】开业送冰粉",
-      "threshold": 0,
-      "discountValue": "红糖冰粉一份",
-      "stock": 120,
-      "claimed": 0,
-      "startAt": 1785467300849,
-      "endAt": 1787886500849,
-      "perUserLimit": 1,
-      "status": "on"
-    },
-    {
-      "id": "p11",
-      "restaurantId": "r12",
-      "type": "VOUCHER",
-      "title": "【已下架】30 元代金券",
-      "threshold": 100,
-      "discountValue": 30,
-      "stock": 50,
-      "claimed": 10,
-      "startAt": 1784516900849,
-      "endAt": 1787022500849,
-      "perUserLimit": 1,
-      "status": "off"
-    },
-    {
-      "id": "p12",
-      "restaurantId": "r2",
-      "type": "FULL_REDUCTION",
-      "title": "满 150 减 30（夜宵场）",
-      "threshold": 150,
-      "discountValue": 30,
-      "stock": 180,
-      "claimed": 95,
-      "startAt": 1784603300849,
-      "endAt": 1786849700849,
-      "perUserLimit": 1,
-      "status": "on"
-    }
-  ],
   "BEHAVIORS": [
     {
       "userId": "u1",
@@ -2228,46 +2058,6 @@
       "action": "view",
       "rating": null,
       "at": 1785121700850
-    },
-    {
-      "userId": "u1",
-      "itemType": "promotion",
-      "itemId": "p1",
-      "action": "claim",
-      "rating": null,
-      "at": 1784776100850
-    },
-    {
-      "userId": "u1",
-      "itemType": "promotion",
-      "itemId": "p12",
-      "action": "claim",
-      "rating": null,
-      "at": 1784862500850
-    },
-    {
-      "userId": "u4",
-      "itemType": "promotion",
-      "itemId": "p3",
-      "action": "claim",
-      "rating": null,
-      "at": 1784948900850
-    },
-    {
-      "userId": "u7",
-      "itemType": "promotion",
-      "itemId": "p4",
-      "action": "claim",
-      "rating": null,
-      "at": 1785035300850
-    },
-    {
-      "userId": "u10",
-      "itemType": "promotion",
-      "itemId": "p7",
-      "action": "claim",
-      "rating": null,
-      "at": 1784430500850
     }
   ],
   "USER_STATE": {
@@ -2283,8 +2073,6 @@
       },
       "dislikes": [],
       "checkins": [],
-      "claims": {},
-      "usedClaims": [],
       "history": []
     },
     "m1": {
@@ -2299,8 +2087,6 @@
       },
       "dislikes": [],
       "checkins": [],
-      "claims": {},
-      "usedClaims": [],
       "history": []
     },
     "m2": {
@@ -2315,8 +2101,6 @@
       },
       "dislikes": [],
       "checkins": [],
-      "claims": {},
-      "usedClaims": [],
       "history": []
     },
     "u1": {
@@ -2346,11 +2130,6 @@
         "r1",
         "r2"
       ],
-      "claims": {
-        "p1": 1,
-        "p12": 1
-      },
-      "usedClaims": [],
       "history": []
     },
     "u4": {
@@ -2376,10 +2155,6 @@
         "r4",
         "r5"
       ],
-      "claims": {
-        "p3": 1
-      },
-      "usedClaims": [],
       "history": []
     },
     "u7": {
@@ -2405,10 +2180,6 @@
         "r7",
         "r8"
       ],
-      "claims": {
-        "p4": 1
-      },
-      "usedClaims": [],
       "history": []
     },
     "u10": {
@@ -2434,10 +2205,6 @@
         "r9",
         "r10"
       ],
-      "claims": {
-        "p7": 1
-      },
-      "usedClaims": [],
       "history": []
     }
   },
@@ -2519,7 +2286,6 @@
     "dish": 29,
     "restaurant": 14,
     "guide": 11,
-    "promotion": 12,
     "user": 10,
     "merchantApp": 1,
     "merchant": 2
