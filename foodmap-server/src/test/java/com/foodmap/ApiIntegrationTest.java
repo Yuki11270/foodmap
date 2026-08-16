@@ -69,7 +69,7 @@ class ApiIntegrationTest {
         Map<String, String> restaurantImages = catalogImageMap(catalog, "restaurants");
         Map<String, String> categoryImages = categoryImageMap(catalog);
         String listJson = mvc.perform(get("/api/restaurants")).andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.total").value(32))
+            .andExpect(jsonPath("$.data.total").value(48))
             .andReturn().getResponse().getContentAsString();
         JsonNode items = mapper.readTree(listJson).path("data").path("items");
         for (int i = 0; i < 2; i++) {
@@ -240,7 +240,9 @@ class ApiIntegrationTest {
         }
 
         int checkedRatings = 0;
-        for (String username : new String[]{"user1", "user2", "user3", "user4"}) {
+        // user1-4 have dense behavior evidence (reasons resolve via favorites/ratings);
+        // newfood is the cold-start demo account whose reasons always use rating math
+        for (String username : new String[]{"user1", "user2", "user3", "user4", "newfood"}) {
             byte[] recommendationsJson = mvc.perform(get("/api/recommendations/home")
                     .header("Authorization", "Bearer " + login(username)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();

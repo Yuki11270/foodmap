@@ -51,7 +51,8 @@ async function main() {
   {
     login('user1'); // 重辣党，历史上无日料交互
     const me = store.me();
-    const before = Rec.recommend(me, 'restaurant', 15);
+    const FULL = 60; // 50 家餐厅规模下取全量候选，直接比较 r5 得分
+    const before = Rec.recommend(me, 'restaurant', FULL);
     const r5Before = before.find(x => x.item.id === 'r5'); // 日料·潮记粤菜酒楼（未交互）
     // 连续收藏 + 五星评分日料
     store.toggleFavorite('restaurant', 'r4');
@@ -59,10 +60,10 @@ async function main() {
     store.recordBehavior('restaurant', 'r4', 'rating', 5);
     store.toggleFavorite('restaurant', 'r12');
     store.recordBehavior('restaurant', 'r12', 'rating', 5);
-    const after = Rec.recommend(me, 'restaurant', 15);
+    const after = Rec.recommend(me, 'restaurant', FULL);
     const r5After = after.find(x => x.item.id === 'r5');
     ok('日料行为后相似日料餐厅(r5)推荐得分提升',
-      !!r5After && (!r5Before || r5After.score > r5Before.score),
+      !!r5After && r5After.score > (r5Before ? r5Before.score : 0),
       `before=${r5Before ? r5Before.score : 'N/A'} after=${r5After ? r5After.score : 'N/A'}`);
     logout();
   }
@@ -86,7 +87,8 @@ async function main() {
   console.log('== §13.2-4 重复点赞幂等 ==');
   {
     login('user3');
-    const rv = store.reviews.find(r => r.auditStatus === 'approved');
+    const rv = store.reviews.find(r => r.auditStatus === 'approved' && !store.isLiked('review', r.id));
+    ok('存在未点赞的已审核点评', !!rv);
     const c0 = rv.likeCount;
     store.toggleLikeReview(rv.id);
     ok('点赞 +1', rv.likeCount === c0 + 1 && store.isLiked('review', rv.id));
@@ -99,7 +101,17 @@ async function main() {
   console.log('== §13.2-5 点评审核与评分联动 ==');
   {
     login('user2');
-    const rid = 'r6';
+    // 模拟贝叶斯评分公式，挑选追加一条五星会改变展示评分的餐厅
+    const rid = (() => {
+      const hit = store.restaurants.find(r => {
+        if (r.status !== 'open' || r.baseRating == null) return false;
+        const rvs = store.approvedReviewsOf(r.id);
+        const sum = r.baseRating * 8 + rvs.reduce((a, x) => a + x.rating, 0);
+        const n = 8 + rvs.length;
+        return Math.round(sum / n * 10) / 10 !== Math.round((sum + 5) / (n + 1) * 10) / 10;
+      });
+      return hit ? hit.id : 'r6';
+    })();
     const r0 = store.ratingOf(rid);
     const rv = store.publishReview({ restaurantId: rid, rating: 5, content: '烤串烟火气十足，深夜食堂氛围拉满，会再来。', perCapita: 70, partySize: 3, mealTime: '夜宵' });
     ok('新点评默认待审核', rv.auditStatus === 'pending');

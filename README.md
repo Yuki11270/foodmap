@@ -67,8 +67,11 @@ mvn spring-boot:run
 | 角色 | 账号 |
 | --- | --- |
 | 用户 | `user1`、`user2`、`user3`、`user4` |
-| 商家 | `merchant1`、`merchant2` |
+| 冷启动演示号（零行为） | `newfood` |
+| 商家 | `merchant1`、`merchant2`、`merchant3`、`merchant4` |
 | 管理员 | `admin` |
+
+种子数据规模（对齐 Spec §12 的推荐演示要求）：106 个账号（100 名分属 4 个口味簇的普通用户 + 冷启动演示号 + 4 个商家 + 管理员，生成用户可用 `food1`～`food96` 登录）、50 家餐厅（10 个菜系 × 5 家、5 个商圈 × 10 家，含停业与待审核样本）、201 道菜品、332 条点评（含待审核与已驳回样本）、18 篇攻略、约 2400 条用户行为。除演示号外，冷启动策略可先用 `newfood` 登录验证。
 
 数据持久化在项目根目录 `foodmap-data/foodmap.mv.db`，删除该目录后重启即可重置为种子数据。H2 控制台：<http://localhost:8080/h2-console>。
 
