@@ -40,7 +40,8 @@
 
   async function request(path, options) {
     options = options || {};
-    var headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+    var multipart = options.body instanceof FormData;
+    var headers = Object.assign(multipart ? {} : { 'Content-Type': 'application/json' }, options.headers || {});
     var token = accessToken;
     if (token) headers.Authorization = 'Bearer ' + token;
     var controller = new AbortController();
@@ -54,9 +55,11 @@
       });
       var result = await Promise.race([(async function () {
         var response = await fetch('/api' + path, Object.assign({}, options, { headers: headers, signal: controller.signal }));
+        if (options.binary && response.ok) return { response: response, blob: await response.blob() };
         return { response: response, raw: await response.text() };
       })(), timeout]);
       var res = result.response, raw = result.raw, body = null;
+      if (result.blob) return result.blob;
       if (raw) {
         try { body = JSON.parse(raw); }
         catch (e) { throw new Error('服务器返回内容无法识别，请确认后端已启动'); }
@@ -133,6 +136,24 @@
     return data;
   }
 
+  async function endSession() {
+    clearTokens(); epoch++;
+    if (!online) return null;
+    clearSnapshot(); userChanged();
+    try { var snapshot = await refresh(true); userChanged(); return snapshot; }
+    catch (e) { return null; }
+  }
+
+  async function logout(all) {
+    var version = epoch;
+    if (online && accessToken) {
+      try { await request(all ? '/auth/logout-all' : '/auth/logout', { method: 'POST' }); }
+      catch (e) { if (e.status !== 401) throw e; }
+    }
+    if (version !== epoch && accessToken) throw new Error('会话已切换，原会话已退出');
+    return endSession();
+  }
+
   if (online) clearSnapshot();
   var ready = online ? refresh(true).catch(function () { return null; }) : Promise.resolve(null);
   window.FoodMapApi = {
@@ -145,14 +166,30 @@
     },
     login: function (username, password) { return authenticate('/auth/login', { username: username, password: password }); },
     register: function (payload) { return authenticate('/auth/register', payload); },
-    logout: function () {
-      clearTokens(); epoch++;
-      if (!online) return Promise.resolve(null);
-      clearSnapshot(); userChanged();
-      return refresh(true).then(function (snapshot) { userChanged(); return snapshot; }).catch(function () { return null; });
+    logout: logout,
+    upload: async function (file) {
+      if (!online) throw new Error('请启动后端并通过 HTTP 访问后上传图片');
+      var version = epoch, form = new FormData();
+      form.append('file', file);
+      var result = await request('/uploads', { method: 'POST', body: form });
+      if (version !== epoch) throw new Error('会话已切换，请重新选择图片');
+      return result;
+    },
+    mediaBlob: function (url) {
+      if (!/^\/api\/uploads\/[a-zA-Z0-9-]+$/.test(url)) return Promise.reject(new Error('图片地址无效'));
+      return request(url.slice(4), { binary: true });
+    },
+    deleteUpload: function (url) {
+      if (!/^\/api\/uploads\/[a-zA-Z0-9-]+$/.test(url)) return Promise.resolve(null);
+      return request(url.slice(4), { method: 'DELETE' });
     },
     recommendHome: function () { return request('/recommendations/home'); },
-    changePassword: function (currentPassword, newPassword) { return request('/users/me/password', { method: 'PUT', body: JSON.stringify({ currentPassword: currentPassword, newPassword: newPassword }) }); },
+    changePassword: async function (currentPassword, newPassword) {
+      var version = epoch;
+      await request('/users/me/password', { method: 'PUT', body: JSON.stringify({ currentPassword: currentPassword, newPassword: newPassword }) });
+      if (version !== epoch) throw new Error('密码已修改，会话已切换，请重新确认登录状态');
+      await endSession();
+    },
     send: function (path, method, data) {
       if (!online) return Promise.resolve(null);
       return request(path, { method: method || 'POST', body: data == null ? undefined : JSON.stringify(data) });

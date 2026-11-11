@@ -19,6 +19,9 @@ async function fixture(options = {}) {
   const dom = new JSDOM(html, { url: 'http://foodmap.test/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
   const win = dom.window;
   win.scrollTo = () => {};
+  const objectUrls = { created: [], revoked: [] };
+  win.URL.createObjectURL = () => { const url = 'blob:test-' + objectUrls.created.length; objectUrls.created.push(url); return url; };
+  win.URL.revokeObjectURL = url => objectUrls.revoked.push(url);
   if (options.token) win.localStorage.setItem('foodmap.accessToken', options.token);
   if (options.storageDenied) Object.defineProperty(win, 'localStorage', { get() { throw new Error('Storage blocked'); } });
   const users = [
@@ -28,7 +31,10 @@ async function fixture(options = {}) {
   ];
   const state = {
     USERS: users, MERCHANTS: [{ id: 'mk1', userId: 'm1' }],
-    RESTAURANTS: [{ id: 'r1', merchantId: 'mk1', name: '测试餐厅', status: 'open', category: 'chuancai', district: 'wenhui', tags: ['辣'], avgPrice: 50, baseRating: 4.5, createdAt: 1, lng: 120, lat: 30 }],
+    RESTAURANTS: [
+      { id: 'r1', merchantId: 'mk1', name: '测试餐厅', status: 'open', category: 'chuancai', district: 'wenhui', tags: ['辣'], avgPrice: 50, baseRating: 4.5, createdAt: 1, lng: 120, lat: 30 },
+      { id: 'r2', merchantId: 'mk1', name: '第二家测试餐厅', image: 'assets/food/restaurants/r2.jpg', status: 'open', category: 'chuancai', district: 'wenhui', tags: [], avgPrice: 60, baseRating: 4.2, createdAt: 2, lng: 120, lat: 30 }
+    ],
     DISHES: [], REVIEWS: [], GUIDES: [], ANNOUNCEMENTS: [], BEHAVIORS: [], MERCHANT_APPS: [], AUDIT_LOGS: [],
     USER_STATE: { u1: { favorites: { restaurant: [], dish: [], guide: [] }, likes: { review: [], guide: [] }, dislikes: [], checkins: [], history: [] } },
     DISTRICTS: [{ id: 'wenhui', name: '文汇路商圈', lng: 120, lat: 30 }], CATEGORIES: [{ id: 'chuancai', name: '川菜', emoji: '🌶' }],
@@ -61,8 +67,8 @@ async function fixture(options = {}) {
   win.fetch = async (url, request = {}) => {
     const endpoint = url.replace('/api', ''), method = request.method || 'GET';
     const uid = (request.headers.Authorization || '').replace('Bearer token-', '') || null;
-    const body = request.body ? JSON.parse(request.body) : {};
-    calls.push({ endpoint, method, body });
+    const body = request.body instanceof win.FormData ? request.body : request.body ? JSON.parse(request.body) : {};
+    calls.push({ endpoint, method, body, headers: request.headers });
     if (endpoint === holdPath) {
       holdPath = '';
       await new Promise(resolve => { release = resolve; });
@@ -76,6 +82,8 @@ async function fixture(options = {}) {
       const user = users.find(user => user.username === body.username) || users[0];
       return response({ accessToken: 'token-' + user.id, refreshToken: 'refresh-' + user.id, user });
     }
+    if (endpoint === '/uploads' && method === 'POST') return response({ id: 'a'.repeat(32), url: '/api/uploads/' + 'a'.repeat(32), mimeType: 'image/png', width: 1, height: 1, size: 70 });
+    if (endpoint.startsWith('/uploads/') && method === 'GET') return { ok: true, status: 200, blob: async () => new win.Blob(['png'], { type: 'image/png' }) };
     if (endpoint === '/recommendations/home') return response({ strategy: 'hot', restaurants: state.RESTAURANTS, dishes: [] });
     if (endpoint === '/users/me/profile') {
       const user = users.find(user => user.id === uid);
@@ -101,7 +109,7 @@ async function fixture(options = {}) {
   for (const script of scripts) win.eval(fs.readFileSync(path.join(__dirname, script), 'utf8') + '\n//# sourceURL=' + script);
   await win.FoodMapApi.ready; await tick();
   return {
-    win, state, calls, errors, close: () => dom.window.close(),
+    win, state, calls, errors, objectUrls, close: () => dom.window.close(),
     fail: (endpoint, status = 503) => { failedPath = endpoint; failureStatus = status; },
     reconnect: () => { bootstrapFail = false; },
     disconnectBootstrap: () => { bootstrapFail = true; },
@@ -131,6 +139,36 @@ async function main() {
     check('游客快照不包含用户私有状态', Object.keys(win.store.userState).length === 0 && !win.store.users[0].username);
     await win.store.login('user1', '123456');
     check('登录后载入当前用户状态', win.store.userId === 'u1' && !!win.store.userState.u1);
+    const file = new win.File(['valid-test-fixture'], 'photo.png', { type: 'image/png' });
+    const media = await win.FoodMapApi.upload(file);
+    const uploadCall = f.calls.find(call => call.endpoint === '/uploads');
+    check('真实上传使用FormData且由浏览器生成multipart边界', uploadCall.body instanceof win.FormData && !uploadCall.headers['Content-Type'] && uploadCall.headers.Authorization === 'Bearer token-u1');
+    await win.FoodMapApi.mediaBlob(media.url);
+    check('未公开图片通过携带Bearer的二进制请求读取', f.calls.some(call => call.endpoint === media.url.slice(4) && call.headers.Authorization === 'Bearer token-u1'));
+    const imageHost = win.document.createElement('div'); win.document.body.appendChild(imageHost);
+    const imageApp = win.Vue.createApp(win.FM_COMPONENTS['fm-image'], { src: media.url });
+    imageApp.mount(imageHost); await tick();
+    check('私有图片预览使用对象URL且不把令牌写入图片地址', !!imageHost.querySelector('img[src^="blob:"]') && !imageHost.innerHTML.includes('token-u1'));
+    const previousObjectUrl = f.objectUrls.created.at(-1);
+    win.dispatchEvent(new win.CustomEvent('foodmap:user-changed')); await tick();
+    check('会话变更释放旧图片对象URL', f.objectUrls.revoked.includes(previousObjectUrl));
+    imageApp.unmount(); imageHost.remove();
+    check('组件卸载释放全部图片对象URL', f.objectUrls.created.every(url => f.objectUrls.revoked.includes(url)));
+    const pickerDef = win.FM_COMPONENTS['fm-image-picker'];
+    const picker = Object.assign(pickerDef.data(), pickerDef.methods, { modelValue: [], max: 9, online: true, disabled: false });
+    const busyEvents = [];
+    picker.$emit = (name, value) => { if (name === 'update:modelValue') picker.modelValue = value; if (name === 'busy') busyEvents.push(value); };
+    f.fail('/uploads');
+    await picker.select({ target: { files: [file], value: '' } });
+    check('上传失败明确报错并释放提交锁', picker.error.includes('失败') && !picker.busy && busyEvents.at(-1) === false && picker.modelValue.length === 0);
+    f.fail(''); await picker.select({ target: { files: [file], value: '' } });
+    check('重新选图可重试并保留服务端图片地址', picker.modelValue[0] === media.url);
+    picker.remove(0); await tick();
+    check('移除未绑定的新图片请求删除服务器文件', picker.modelValue.length === 0 && f.calls.some(call => call.method === 'DELETE' && call.endpoint === media.url.slice(4)));
+    f.fail('/auth/logout');
+    const logoutFailed = await win.store.logout();
+    check('退出请求失败不声称会话已撤销且保留当前身份', !logoutFailed.ok && win.store.userId === 'u1' && !!win.localStorage.getItem('foodmap.accessToken'));
+    f.fail('');
     f.fail('/users/me/profile');
     const oldUser = JSON.stringify(win.store.me());
     const profile = await win.store.updateProfile({ nickname: '不应保存', profile: { cityId: 1 } });
@@ -146,14 +184,16 @@ async function main() {
     f.release(); await first;
     check('收藏成功后同步后端状态', win.store.isFav('restaurant', 'r1'));
     const publish = Object.assign(win.Pages.Publish.data.call({ query: {} }), win.Pages.Publish.methods);
-    publish.rv.restaurantId = 'r1'; publish.rv.content = '这是用于验证失败保留正文的完整点评内容。';
+    publish.rv.restaurantId = 'r1'; publish.rv.content = '这是用于验证失败保留正文的完整点评内容。'; publish.rv.imageUrls = [media.url];
     Object.defineProperty(publish, 'contentLen', { get: () => publish.rv.content.trim().length });
     win.location.hash = '#/publish'; await tick();
     f.fail('/reviews');
     await publish.submitReview();
     check('点评发布失败保留正文并停留编辑页', !!publish.err && publish.rv.content.length > 10 && win.location.hash === '#/publish' && win.store.reviews.length === 0);
+    check('点评发布失败保留已上传图片', publish.rv.imageUrls[0] === media.url);
     f.fail(''); await publish.submitReview();
     check('点评成功使用服务端ID并进入详情页', win.store.reviews.some(review => review.id === 'rv-server') && publish.rv.content === '' && win.location.hash === '#/restaurants/r1');
+    check('点评提交真实图片URL而非模拟数量', f.calls.filter(call => call.endpoint === '/reviews').at(-1).body.imageUrls[0] === media.url);
     f.fail('/recommendations/restaurant/r1/feedback');
     await win.Pages.RestaurantDetail.methods.dislike.call({ id: 'r1' });
     check('推荐反馈失败保留详情页和原状态', win.location.hash === '#/restaurants/r1' && !win.store.isDisliked('restaurant', 'r1'));
@@ -186,6 +226,7 @@ async function main() {
     check('公告保存成功以后端内容为准', announcement.editing === null && win.store.announcements[0].id === 'a-server');
     await win.store.logout();
     check('退出管理员立即清除草稿及用户私有状态', !win.store.announcements.length && !Object.keys(win.store.userState).length && win.store.users.every(user => !user.username));
+    check('退出先请求服务器撤销当前会话', f.calls.some(call => call.endpoint === '/auth/logout' && call.method === 'POST' && call.headers.Authorization === 'Bearer token-admin'));
     await win.store.login('merchant1', '123456');
     check('商家经营总览使用聚合打卡数', win.Pages.MerchantHome.computed.checkinCount.call({}) === 7);
     const merchant = Object.assign(win.Pages.MerchantRestaurant.data(), win.Pages.MerchantRestaurant.methods);
@@ -193,6 +234,52 @@ async function main() {
     f.fail('/merchant/restaurants/r1'); await merchant.save();
     check('商家保存失败保留表单且不篡改餐厅', merchant.editing === 'r1' && !!merchant.err && win.store.restaurants[0].name === state.RESTAURANTS[0].name);
     f.fail('');
+    state.DISHES = [
+      { id: 'd1', restaurantId: 'r1', name: '测试菜品A', image: 'assets/food/dishes/d1.jpg', tags: [], price: 30, status: 'on', rating: 4, recommend: 80 },
+      { id: 'd2', restaurantId: 'r2', name: '测试菜品B', image: 'assets/food/dishes/d2.jpg', tags: [], price: 40, status: 'on', rating: 4, recommend: 80 }
+    ];
+    await win.FoodMapApi.refresh(false);
+    for (const [page, collection, label] of [
+      ['MerchantRestaurant', 'restaurants', '餐厅'],
+      ['MerchantDishes', 'dishes', '菜品']
+    ]) {
+      const editorHost = win.document.createElement('div'); win.document.body.appendChild(editorHost);
+      const editorApp = win.Vue.createApp(win.Pages[page]);
+      Object.entries(win.FM_COMPONENTS).forEach(([name, definition]) => editorApp.component(name, definition));
+      const editor = editorApp.mount(editorHost);
+      try {
+        const [itemA, itemB] = win.store[collection];
+        editor.startEdit(itemA); await tick();
+        const removeCurrentImage = editorHost.querySelector('.image-picker-grid button');
+        if (removeCurrentImage) { removeCurrentImage.click(); await tick(); }
+        const fileInput = editorHost.querySelector('input[type="file"]');
+        assert.ok(fileInput, '已挂载的' + label + '编辑弹窗应包含图片选择器');
+        const uploadsBefore = f.calls.filter(call => call.endpoint === '/uploads').length;
+        const deletionsBefore = f.calls.filter(call => call.endpoint === media.url.slice(4) && call.method === 'DELETE').length;
+        f.hold('/uploads');
+        Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
+        fileInput.dispatchEvent(new win.Event('change', { bubbles: true }));
+        await tick();
+        check(label + '实际编辑组件进入上传等待状态', editor.uploading && f.calls.filter(call => call.endpoint === '/uploads').length === uploadsBefore + 1);
+        editor.startEdit(itemB); await tick();
+        f.release(); await tick(); await tick();
+        check(label + '切换编辑对象后旧上传不覆盖新表单', editor.editing === itemB.id && editor.form.image === itemB.image && !editor.uploading);
+        check(label + '旧编辑组件清理迟到的未绑定上传', f.calls.filter(call => call.endpoint === media.url.slice(4) && call.method === 'DELETE').length === deletionsBefore + 1);
+        editor.saving = true;
+        editor.startEdit(itemA);
+        check(label + '保存期间不能切换编辑对象', editor.editing === itemB.id && editor.form.image === itemB.image);
+      } finally { editorApp.unmount(); editorHost.remove(); }
+    }
+    await win.store.login('user1', '123456');
+    f.hold('/auth/logout');
+    const delayedLogout = win.store.logout();
+    await tick();
+    await win.store.login('admin', '123456');
+    const nextSessionVersion = win.FoodMapApi.sessionVersion;
+    const nextSessionToken = win.localStorage.getItem('foodmap.accessToken');
+    f.release();
+    const oldLogout = await delayedLogout; await tick();
+    check('旧退出响应不能清除随后登录的新账号', !oldLogout.ok && win.store.userId === 'admin' && win.store.me().role === 'admin' && win.FoodMapApi.sessionVersion === nextSessionVersion && win.localStorage.getItem('foodmap.accessToken') === nextSessionToken);
     await win.store.login('user1', '123456');
     f.hold('/public/bootstrap');
     const pendingProfile = win.store.updateProfile({ nickname: '已保存但会话切换' });
@@ -200,6 +287,11 @@ async function main() {
     await win.store.logout();
     f.release();
     check('旧会话写入完成后不报告新会话成功', !(await pendingProfile).ok && win.store.userId === null);
+    await win.store.login('user1', '123456');
+    check('退出所有设备成功清除本地身份', (await win.store.logout(true)).ok && win.store.userId === null && f.calls.some(call => call.endpoint === '/auth/logout-all'));
+    await win.store.login('user1', '123456');
+    const priorLogouts = f.calls.filter(call => call.endpoint === '/auth/logout').length;
+    check('修改密码后直接清理已撤销的会话', (await win.store.changePassword('123456', 'changed-password')).ok && win.store.userId === null && f.calls.filter(call => call.endpoint === '/auth/logout').length === priorLogouts);
     await win.store.login('user1', '123456');
     win.location.hash = '#/profile'; await tick();
     const oldVersion = win.FoodMapApi.sessionVersion;

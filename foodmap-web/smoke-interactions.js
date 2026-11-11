@@ -303,6 +303,27 @@ async function main() {
     logout();
   }
 
+  console.log('== 图片选择与账号安全 ==');
+  {
+    login('user1');
+    win.location.hash = '#/publish'; await tick(win);
+    ok('发布页提供JPEG/PNG多图文件选择', !!win.document.querySelector('input[type="file"][multiple][accept="image/jpeg,image/png"]'));
+    ok('离线选图明确说明刷新不保留', win.document.querySelector('.image-picker-hint').textContent.includes('离线预览'));
+    const pickerDef = win.FM_COMPONENTS['fm-image-picker'];
+    const picker = Object.assign(pickerDef.data(), pickerDef.methods, { modelValue: [], max: 9, online: false, disabled: false });
+    picker.$emit = (name, value) => { if (name === 'update:modelValue') picker.modelValue = value; };
+    await picker.select({ target: { files: [new win.File(['svg'], 'bad.svg', { type: 'image/svg+xml' })], value: '' } });
+    ok('不允许将SVG作为上传图片', picker.error.includes('JPG / PNG') && picker.modelValue.length === 0);
+    await picker.select({ target: { files: [new win.File(['preview'], 'preview.png', { type: 'image/png' })], value: '' } });
+    ok('离线图片仅保存在本次页面状态', picker.modelValue[0].startsWith('data:image/png'));
+    win.location.hash = '#/profile'; await tick(win);
+    [...win.document.querySelectorAll('.pf-nav button')].find(button => button.textContent === '账号安全').click(); await tick(win);
+    [...win.document.querySelectorAll('button')].find(button => button.textContent === '管理账号安全').click(); await tick(win);
+    ok('账号安全提供退出所有设备入口', win.document.body.textContent.includes('退出所有设备'));
+    win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(win);
+    logout();
+  }
+
   const total = pass + fail;
   console.log(`\n结果：${pass}/${total} 通过`);
   if (fail) process.exit(1);

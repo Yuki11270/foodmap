@@ -156,15 +156,25 @@
       return { ok: true, user: user };
     },
 
-    logout: function () {
-      var pending = window.FoodMapApi ? window.FoodMapApi.logout() : Promise.resolve(null);
+    finishLogout: function () {
       this.userId = null;
-      this.toast('已退出登录');
       var currentPath = (window.location.hash || '#/').split('?')[0];
       if (currentPath.indexOf('#/merchant') === 0 || currentPath.indexOf('#/admin') === 0 || currentPath === '#/profile' || currentPath === '#/publish') {
         window.location.hash = '#/';
       }
       window.dispatchEvent(new CustomEvent('foodmap:user-changed', { detail: { userId: null } }));
+    },
+
+    logout: function (all) {
+      var self = this;
+      if (!online()) { this.finishLogout(); this.toast('已退出登录'); return Promise.resolve({ ok: true }); }
+      if (this.ui.pending.logout) return this.ui.pending.logout;
+      var pending = window.FoodMapApi.logout(all).then(function () {
+        self.finishLogout(); self.toast(all ? '已退出所有设备，请重新登录' : '已退出登录');
+        return { ok: true };
+      }).catch(function (e) { self.toast(e.message); return { ok: false, msg: e.message }; })
+        .finally(function () { delete self.ui.pending.logout; });
+      this.ui.pending.logout = pending;
       return pending;
     },
 
@@ -371,7 +381,14 @@
       catch(e){return {ok:false,msg:e.message};}
     },
     changePassword: async function (currentPassword,newPassword) {
-      try { if(window.FoodMapApi&&window.FoodMapApi.online) await window.FoodMapApi.changePassword(currentPassword,newPassword); else this.me().password=newPassword; await this.logout(); return {ok:true}; }
+      try {
+        if (online()) await window.FoodMapApi.changePassword(currentPassword, newPassword);
+        else {
+          if (!this.me() || this.me().password !== currentPassword) return { ok: false, msg: '当前密码不正确' };
+          this.me().password = newPassword;
+        }
+        this.finishLogout(); return { ok: true };
+      }
       catch(e){return {ok:false,msg:e.message};}
     },
     /* ================= 查询辅助 ================= */
@@ -466,7 +483,7 @@
         id: id, userId: this.me().id, restaurantId: payload.restaurantId, dishId: payload.dishId || null,
         rating: payload.rating, content: payload.content,
         perCapita: payload.perCapita || null, partySize: payload.partySize || null, mealTime: payload.mealTime || null,
-        images: payload.images || 0, auditStatus: 'pending', likeCount: 0, createdAt: Date.now(), reply: null
+        imageUrls: (payload.imageUrls || []).slice(), images: (payload.imageUrls || []).length, auditStatus: 'pending', likeCount: 0, createdAt: Date.now(), reply: null
       };
       this.reviews.unshift(rv);
       if (window.FoodMapApi) window.FoodMapApi.send('/reviews', 'POST', payload).then(function (saved) { if (saved) Object.assign(rv, saved); });
@@ -487,6 +504,7 @@
       var g = {
         id: id, userId: this.me().id, title: payload.title, content: payload.content,
         coverEmoji: payload.coverEmoji || '📝', hue: payload.hue || 200,
+        imageUrls: (payload.imageUrls || []).slice(), coverImage: payload.coverImage || '',
         tags: (payload.tags || []).slice(), restaurantIds: (payload.restaurantIds || []).slice(),
         viewCount: 0, likeCount: 0, auditStatus: 'pending', createdAt: Date.now()
       };

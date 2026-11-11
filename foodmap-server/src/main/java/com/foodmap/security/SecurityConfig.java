@@ -32,8 +32,9 @@ public class SecurityConfig {
                     mapper.writeValue(response.getOutputStream(),ApiResponse.fail(403,"没有访问该资源的权限"));
                 }))
             .authorizeHttpRequests(a->a
-                .requestMatchers("/api/auth/**","/api/public/**","/","/index.html","/css/**","/js/**","/vendor/**","/assets/**","/h2-console/**").permitAll()
+                .requestMatchers("/api/auth/login","/api/auth/register","/api/auth/refresh","/api/public/**","/","/index.html","/css/**","/js/**","/vendor/**","/assets/**","/h2-console/**").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/restaurants/**","/api/dishes/**","/api/guides/**","/api/announcements/**","/api/search","/api/recommendations/**").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/uploads/**").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(f, UsernamePasswordAuthenticationFilter.class).build();
     }

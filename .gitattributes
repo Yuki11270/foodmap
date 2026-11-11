@@ -1,0 +1,3 @@
+# Stable input hash and report bytes across Windows and Linux checkouts.
+foodmap-server/src/main/resources/seed.json text eol=lf
+evaluation/reports/* text eol=lf

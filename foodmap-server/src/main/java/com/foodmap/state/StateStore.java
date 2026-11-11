@@ -9,7 +9,10 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.InputStream;
 import java.sql.ResultSet;
@@ -21,12 +24,21 @@ import java.util.function.Function;
 public class StateStore {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
+    private final TransactionTemplate transactions;
     private ObjectNode state;
+    private boolean mutating;
 
-    public StateStore(JdbcTemplate jdbc, ObjectMapper mapper) { this.jdbc = jdbc; this.mapper = mapper; }
+    public StateStore(JdbcTemplate jdbc, ObjectMapper mapper) {
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+        DataSourceTransactionManager manager = new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource()));
+        manager.setRollbackOnCommitFailure(true);
+        this.transactions = new TransactionTemplate(manager);
+    }
 
     @PostConstruct
     public synchronized void init() throws Exception {
+        assertTransactionOwner();
         List<String> rows = jdbc.query("select state from app_state where id=1", (ResultSet rs, int n) -> rs.getString(1));
         ObjectNode previous = state;
         try {
@@ -42,8 +54,10 @@ public class StateStore {
             migrateAnnouncements();
             removeRetiredState();
             removeSeedPasswords();
-            if (rows.isEmpty()) persistInsert(state);
-            else persist(state);
+            transactions.executeWithoutResult(status -> {
+                if (rows.isEmpty()) persistInsert(state);
+                else persist(state);
+            });
         } catch (Exception e) {
             state = previous;
             throw e;
@@ -141,6 +155,7 @@ public class StateStore {
 
         for (JsonNode dish : mutableArray("DISHES")) {
             if (!(dish instanceof ObjectNode d)) continue;
+            if (uploadedImage(d, "image")) continue;
             String image = dishImages.get(d.path("id").asText());
             if (image != null) d.put("image", image);
             else findMutable("RESTAURANTS", d.path("restaurantId").asText()).ifPresent(r -> {
@@ -151,6 +166,7 @@ public class StateStore {
 
         for (JsonNode guide : mutableArray("GUIDES")) {
             if (!(guide instanceof ObjectNode g)) continue;
+            if (uploadedImage(g, "coverImage")) continue;
             String guideImage = guideImages.get(g.path("id").asText());
             if (guideImage != null) g.put("coverImage", guideImage);
             else if (!g.path("restaurantIds").isEmpty()) findMutable("RESTAURANTS", g.path("restaurantIds").get(0).asText())
@@ -253,11 +269,16 @@ public class StateStore {
 
     private void applyItemImage(ObjectNode restaurant, Map<String, String> itemImages,
                                 Map<String, String> categoryImages) {
+        if (uploadedImage(restaurant, "image")) return;
         String image = itemImages.getOrDefault(
                 restaurant.path("id").asText(),
                 categoryImages.get(restaurant.path("category").asText())
         );
         if (image != null) restaurant.put("image", image);
+    }
+
+    private boolean uploadedImage(ObjectNode item, String field) {
+        return item.path(field).asText("").startsWith("/api/uploads/");
     }
 
     private ArrayNode mutableArray(String name) {
@@ -305,19 +326,37 @@ public class StateStore {
     }
 
     public synchronized <T> T mutate(Function<ObjectNode, T> fn) {
-        ObjectNode candidate = state.deepCopy();
-        T result = fn.apply(candidate);
-        // Keep callback results and captured references detached from the committed state.
-        ObjectNode committed = candidate.deepCopy();
-        persist(committed);
-        state = committed;
-        return result;
+        assertTransactionOwner();
+        mutating = true;
+        try {
+            Commit<T> committed = transactions.execute(status -> {
+                ObjectNode candidate = state.deepCopy();
+                T result = fn.apply(candidate);
+                if (status.isRollbackOnly()) throw new IllegalStateException("业务事务已标记回滚");
+                // JDBC writes performed by the callback use this same datasource transaction.
+                ObjectNode detached = candidate.deepCopy();
+                persist(detached);
+                return new Commit<>(detached, result);
+            });
+            // TransactionTemplate returns only after commit; the monitor stays held throughout.
+            state = Objects.requireNonNull(committed).state();
+            return committed.result();
+        } finally { mutating = false; }
+    }
+
+    private record Commit<T>(ObjectNode state, T result) {}
+
+    private void assertTransactionOwner() {
+        if (mutating || TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("StateStore 必须拥有事务边界，不能嵌套 mutate 或外层事务");
+        }
     }
 
     public synchronized void mutate(Consumer<ObjectNode> fn) { mutate(s -> { fn.accept(s); return null; }); }
 
-    private void persistInsert(ObjectNode value) throws Exception {
-        jdbc.update("insert into app_state(id,state,version,updated_at) values(1,?,0,current_timestamp)", mapper.writeValueAsString(value));
+    private void persistInsert(ObjectNode value) {
+        try { jdbc.update("insert into app_state(id,state,version,updated_at) values(1,?,0,current_timestamp)", mapper.writeValueAsString(value)); }
+        catch (Exception e) { throw new IllegalStateException("初始化业务状态失败", e); }
     }
     private void persist(ObjectNode value) {
         try {

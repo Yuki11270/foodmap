@@ -19,4 +19,5 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Backend verification failed.' }
 } finally { Pop-Location }
 
-Write-Host 'FoodMap frontend checks, backend tests and runnable JAR verification passed.'
+& (Join-Path $projectRoot 'evaluation/run.ps1') -SkipCompile
+Write-Host 'FoodMap frontend checks, backend tests, runnable JAR and recommendation evaluation passed.'

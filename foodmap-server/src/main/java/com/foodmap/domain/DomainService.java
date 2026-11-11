@@ -12,20 +12,21 @@ import java.util.*;
 @Service
 public class DomainService {
     private static final List<String> PROFILE_FIELDS = List.of("cityId", "districts", "priceMin", "priceMax", "cuisines", "tastes", "avoids");
-    private static final List<String> REVIEW_FIELDS = List.of("restaurantId", "dishId", "rating", "content", "perCapita", "partySize", "mealTime", "images");
-    private static final List<String> GUIDE_FIELDS = List.of("title", "content", "coverEmoji", "hue", "tags", "restaurantIds");
+    private static final List<String> REVIEW_FIELDS = List.of("restaurantId", "dishId", "rating", "content", "perCapita", "partySize", "mealTime", "images", "imageUrls");
+    private static final List<String> GUIDE_FIELDS = List.of("title", "content", "coverEmoji", "coverImage", "imageUrls", "hue", "tags", "restaurantIds");
     private static final List<String> RESTAURANT_FIELDS = List.of("name", "category", "district", "address", "avgPrice", "phone", "hours", "tags", "hue", "image");
     private static final List<String> DISH_FIELDS = List.of("name", "price", "desc", "tags", "hue", "image");
     private final StateStore store;
+    private final MediaService media;
 
-    public DomainService(StateStore store) { this.store = store; }
+    public DomainService(StateStore store, MediaService media) { this.store = store; this.media = media; }
     public ObjectNode me(String uid) { return store.find("USERS", uid).deepCopy(); }
 
     public ObjectNode updateProfile(String uid, ObjectNode body) {
         return store.mutate(state -> {
             ObjectNode user = find(state, "USERS", uid);
             if (body.has("nickname")) requiredText(body, "nickname", 1, 80);
-            if (body.has("avatar") && !body.path("avatar").isTextual()) throw invalid("头像格式无效");
+            if (body.has("avatar")) media.validateAvatar(state, uid, body.get("avatar"), user);
             if (body.has("gender") && !Set.of("unknown", "male", "female", "secret").contains(body.path("gender").asText())) throw invalid("性别选项无效");
             if (body.has("profile")) {
                 if (!body.path("profile").isObject()) throw invalid("偏好必须是对象");
@@ -94,11 +95,14 @@ public class DomainService {
             ObjectNode item = store.mapper().createObjectNode();
             if ("REVIEWS".equals(collection)) {
                 copyFields(item, body, REVIEW_FIELDS);
+                media.validateImages(state, uid, item, null);
                 validateReview(state, item);
                 if (!item.has("images")) item.put("images", 0);
                 item.putNull("reply");
             } else if ("GUIDES".equals(collection)) {
                 copyFields(item, body, GUIDE_FIELDS);
+                media.validateImages(state, uid, item, null);
+                if (!item.hasNonNull("coverImage") && !item.path("imageUrls").isEmpty()) item.set("coverImage", item.path("imageUrls").get(0));
                 validateGuide(state, item);
                 if (!item.has("tags")) item.putArray("tags");
                 if (!item.has("restaurantIds")) item.putArray("restaurantIds");
@@ -117,7 +121,8 @@ public class DomainService {
             ObjectNode review = find(state, "REVIEWS", id);
             if (!uid.equals(review.path("userId").asText())) throw new BusinessException(403, "只能修改自己的点评");
             ObjectNode updated = review.deepCopy();
-            copyFields(updated, body, List.of("rating", "content", "perCapita", "partySize", "mealTime", "dishId"));
+            copyFields(updated, body, List.of("rating", "content", "perCapita", "partySize", "mealTime", "dishId", "imageUrls"));
+            media.validateImages(state, uid, updated, review);
             validateReview(state, updated);
             updated.put("auditStatus", "pending");
             review.setAll(updated);
@@ -192,7 +197,9 @@ public class DomainService {
                     if (body.has(field) && !Objects.equals(body.get(field), item.get(field))) throw invalid("不能修改内容标识或归属");
                 }
             }
+            ObjectNode previous = id == null ? null : item.deepCopy();
             copyFields(item, body, restaurant ? RESTAURANT_FIELDS : DISH_FIELDS);
+            media.validateImages(state, uid, item, previous);
             requiredText(item, "name", 1, 120);
             number(item, restaurant ? "avgPrice" : "price", 0, 1_000_000, false);
             if (item.has("tags")) stringArray(item, "tags"); else item.putArray("tags");
@@ -247,10 +254,6 @@ public class DomainService {
         });
     }
 
-    public void userStatus(String id, String status) {
-        if (!Set.of("active", "disabled").contains(status)) throw invalid("账号状态无效");
-        store.mutate(state -> { find(state, "USERS", id).put("status", status); });
-    }
     public void tags(String type, String value, boolean add) {
         store.mutate(state -> {
             if (!state.path("TAGS").path(type).isArray() || value == null || value.isBlank()) throw invalid("标签类型或内容无效");

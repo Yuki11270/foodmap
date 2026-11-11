@@ -87,6 +87,8 @@ async function main() {
   // 未登录受保护接口语义：普通用户访问管理路由被拦
   console.log('== 越权拦截 ==');
   win.store.login('user1', '123456');
+  await check('#/publish', '用餐图片（可选）', 'user1');
+  await check('#/publish?type=guide', '攻略图片（第一张作为封面）', 'user1');
   await check('#/profile', '个人资料', 'user1');
   await check('#/admin', '没有访问该页面的权限', 'user1');
   await check('#/admin/announcements', '没有访问该页面的权限', 'user1');

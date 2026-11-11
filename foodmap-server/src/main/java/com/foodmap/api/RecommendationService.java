@@ -3,183 +3,107 @@ package com.foodmap.api;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.foodmap.recommendation.CollaborativeEngine;
+import com.foodmap.recommendation.RecommendationData;
 import com.foodmap.state.StateStore;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.*;
+import static com.foodmap.recommendation.CollaborativeEngine.*;
 
 @Service
 public class RecommendationService {
-    private static final String MODEL = "content-behavior-v1";
     private final StateStore store;
+    // One immutable model, bounded to a single snapshot; mutations change its SHA-256 key immediately.
+    private Model cached;
+    private String cachedHash = "";
+    private long cachedAt;
     public RecommendationService(StateStore store) { this.store = store; }
 
+    private synchronized Model model(ObjectNode state, long now) {
+        String hash = snapshotHash(state);
+        if (cached == null || !hash.equals(cachedHash) || now - cachedAt >= 60_000 || now < cachedAt) {
+            cached = CollaborativeEngine.train(RecommendationData.from(state, true, now), now, Config.defaults());
+            cachedHash = hash; cachedAt = now;
+        }
+        return cached;
+    }
+    private String snapshotHash(ObjectNode state) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(state.toString().getBytes(StandardCharsets.UTF_8))); }
+        catch (Exception e) { throw new IllegalStateException("推荐状态摘要计算失败", e); }
+    }
+
     public ObjectNode home(String userId, int restaurantLimit, int dishLimit) {
-        ObjectNode state = store.snapshot();
-        List<ObjectNode> restaurants = candidates(state, restaurants(state), userId, false), dishes = candidates(state, dishes(state), userId, true);
-        Map<String, Double> interests = interests(state, userId);
-        Evidence evidence = evidence(state, userId);
-        String strategy = userId == null ? "hot" : interests.isEmpty() ? "cold_start" : "personalized";
-        restaurants.sort((a,b) -> Double.compare(score(state, b, interests, userId, false), score(state, a, interests, userId, false)));
-        dishes.sort((a,b) -> Double.compare(score(state, b, interests, userId, true), score(state, a, interests, userId, true)));
+        ObjectNode state = store.snapshot(); Model model = model(state, System.currentTimeMillis());
+        String uid = model.hasProfile(userId) ? userId : null;
+        String strategy = uid == null ? "hot" : model.cold(uid) ? "cold_start" : "personalized";
+        List<Scored> restaurants = model.rank(uid, "restaurant", clamp(restaurantLimit), Method.HYBRID, false);
+        List<Scored> dishes = model.rank(uid, "dish", clamp(dishLimit), Method.HYBRID, false);
         ObjectNode out = store.mapper().createObjectNode();
-        out.put("strategy", strategy).put("modelVersion", MODEL).put("coldStart", "cold_start".equals(strategy));
-        out.set("restaurants", "hot".equals(strategy) ? raw(restaurants, restaurantLimit) : ranked(state, restaurants, restaurantLimit, strategy, evidence, false));
-        out.set("dishes", "hot".equals(strategy) ? raw(dishes, dishLimit) : ranked(state, dishes, dishLimit, strategy, evidence, true));
+        out.put("strategy", strategy).put("modelVersion", VERSION).put("coldStart", "cold_start".equals(strategy));
+        out.set("restaurants", "hot".equals(strategy) ? raw(state, restaurants) : ranked(state, restaurants, uid, strategy));
+        out.set("dishes", "hot".equals(strategy) ? raw(state, dishes) : ranked(state, dishes, uid, strategy));
         ArrayNode forYou = out.putArray("forYou"), trending = out.putArray("trending");
-        int count = Math.min(restaurantLimit, restaurants.size());
-        for (int i=0;i<count;i++) (userId != null && i < Math.max(1,count/2) ? forYou : trending).add(entry(restaurants.get(i), reason(state, strategy, i, restaurants.get(i), false, evidence)));
-        out.putObject("meta").put("generatedAt",System.currentTimeMillis()).put("restaurantCount",restaurants.size()).put("dishCount",dishes.size());
+        for (int i = 0; i < restaurants.size(); i++) (uid != null && i < Math.max(1, restaurants.size() / 2) ? forYou : trending).add(entry(state, restaurants.get(i), uid, strategy));
+        out.putObject("meta").put("generatedAt", System.currentTimeMillis()).put("modelAsOf", model.asOf())
+            .put("restaurantCount", model.candidates(uid, "restaurant", false).size()).put("dishCount", model.candidates(uid, "dish", false).size())
+            .put("behaviorCount", uid == null ? 0 : model.eventCount(uid)).put("coldStartThreshold", Config.defaults().coldStartEvents());
         return out;
     }
 
     public ObjectNode recommend(String type, String userId, int limit) {
-        ObjectNode state=store.snapshot(); Map<String,Double> interests=interests(state,userId);
-        String strategy=userId==null?"hot":interests.isEmpty()?"cold_start":"personalized";
-        List<ObjectNode> items=candidates(state, "dishes".equals(type)?dishes(state):restaurants(state), userId, "dishes".equals(type));
-        boolean dish="dishes".equals(type);
-        items.sort((a,b)->Double.compare(score(state,b,interests,userId,dish),score(state,a,interests,userId,dish)));
-        ObjectNode out=store.mapper().createObjectNode(); out.put("strategy",strategy).put("modelVersion",MODEL); out.set(type,ranked(state,items,limit,strategy,evidence(state,userId),dish));
-        ArrayNode legacy=out.putArray("items"); for(int i=0;i<Math.min(limit,items.size());i++) legacy.add(items.get(i));
+        ObjectNode state = store.snapshot(); Model model = model(state, System.currentTimeMillis());
+        String uid = model.hasProfile(userId) ? userId : null;
+        String strategy = uid == null ? "hot" : model.cold(uid) ? "cold_start" : "personalized";
+        List<Scored> items = model.rank(uid, "dishes".equals(type) ? "dish" : "restaurant", clamp(limit), Method.HYBRID, false);
+        ObjectNode out = store.mapper().createObjectNode();
+        out.put("strategy", strategy).put("modelVersion", VERSION).put("coldStart", "cold_start".equals(strategy));
+        out.set(type, ranked(state, items, uid, strategy)); out.set("items", raw(state, items));
         return out;
     }
 
-    private record Reason(String text, String kind) {}
-    private record Evidence(Set<String> favorites, Set<String> ratings, Set<String> checkins, Set<String> profile) {}
-
-    private ArrayNode ranked(ObjectNode state,List<ObjectNode> items,int limit,String strategy,Evidence evidence,boolean dish){ArrayNode out=store.mapper().createArrayNode();for(int i=0;i<Math.min(limit,items.size());i++)out.add(entry(items.get(i),reason(state,strategy,i,items.get(i),dish,evidence)));return out;}
-    private ArrayNode raw(List<ObjectNode> items,int limit){ArrayNode out=store.mapper().createArrayNode();for(int i=0;i<Math.min(limit,items.size());i++)out.add(items.get(i));return out;}
-    private ObjectNode entry(ObjectNode item,Reason reason){ObjectNode out=store.mapper().createObjectNode();out.set("item",item.deepCopy());out.putObject("reason").put("text",reason.text()).put("kind",reason.kind());return out;}
-
-    private Reason reason(ObjectNode state,String strategy,int rank,ObjectNode item,boolean dish,Evidence evidence){
-        if("hot".equals(strategy))return rank<2?new Reason("本周热门","r-hot"):new Reason("当前人气推荐","r-hot");
-        String category=item.path("category").asText(),name=categoryName(state,category);
-        if(evidence.favorites().contains(category)&&(!evidence.profile().contains(category)||rank==0))return new Reason("与你收藏的"+name+"属于相似口味","r-cf");
-        if(evidence.checkins().contains(category))return new Reason("根据你的"+name+"打卡偏好推荐","r-near");
-        if(evidence.ratings().contains(category))return new Reason("你曾给"+name+"相关餐厅打过高分","r-profile");
-        if(evidence.profile().contains(category))return new Reason("符合你设置的"+name+"口味偏好","r-profile");
-        if(dish&&item.path("recommend").asInt()>=80)return new Reason("推荐度 "+item.path("recommend").asInt()+"%，是店内热门菜","r-hot");
-        double rating=dish?item.path("rating").asDouble():effectiveRating(state,item);
-        if(rating>0)return new Reason("评分 "+String.format(Locale.ROOT,"%.1f",rating)+"，近期口碑不错","r-hot");
-        if(evidence.profile().contains(category))return new Reason("符合你设置的"+name+"口味偏好","r-profile");
-        return new Reason("当前人气推荐","r-hot");
+    private int clamp(int n) { return Math.max(0, Math.min(50, n)); }
+    private ArrayNode raw(ObjectNode state, List<Scored> items) {
+        ArrayNode out = store.mapper().createArrayNode(); for (Scored scored : items) out.add(payload(state, scored.item())); return out;
     }
-
-    private Evidence evidence(ObjectNode state,String uid){
-        Set<String> favorites=new HashSet<>(),ratings=new HashSet<>(),checkins=new HashSet<>(),profile=new HashSet<>();
-        if(uid==null)return new Evidence(favorites,ratings,checkins,profile);
-        for(JsonNode u:state.withArray("USERS"))if(uid.equals(u.path("id").asText()))for(JsonNode c:u.path("profile").path("cuisines"))profile.add(c.asText());
-        JsonNode userState=state.path("USER_STATE").path(uid);
-        for(String type:List.of("restaurant","dish"))for(JsonNode id:userState.path("favorites").path(type))category(state,type,id.asText()).ifPresent(favorites::add);
-        for(JsonNode review:state.withArray("REVIEWS"))if(uid.equals(review.path("userId").asText())&&review.path("rating").asDouble()>=4)category(state,"restaurant",review.path("restaurantId").asText()).ifPresent(ratings::add);
-        for(JsonNode b:state.withArray("BEHAVIORS")){
-            if(!uid.equals(b.path("userId").asText()))continue;
-            String action=b.path("action").asText();
-            if("rating".equals(action)&&b.path("rating").asDouble()>=4)category(state,b.path("itemType").asText(),b.path("itemId").asText()).ifPresent(ratings::add);
-            if("checkin".equals(action))category(state,b.path("itemType").asText(),b.path("itemId").asText()).ifPresent(checkins::add);
-        }
-        return new Evidence(favorites,ratings,checkins,profile);
+    private ArrayNode ranked(ObjectNode state, List<Scored> items, String uid, String strategy) {
+        ArrayNode out = store.mapper().createArrayNode(); for (Scored scored : items) out.add(entry(state, scored, uid, strategy)); return out;
     }
-
-    private String categoryName(ObjectNode state,String id){for(JsonNode c:state.withArray("CATEGORIES"))if(id.equals(c.path("id").asText()))return c.path("name").asText(id);return id;}
-
-    private List<ObjectNode> restaurants(ObjectNode state){List<ObjectNode> out=new ArrayList<>();for(JsonNode n:state.withArray("RESTAURANTS"))if("open".equals(n.path("status").asText()))out.add(((ObjectNode)n).deepCopy());return out;}
-    private List<ObjectNode> dishes(ObjectNode state){
-        Map<String,String> categories=new HashMap<>();
-        for(ObjectNode r:restaurants(state))categories.put(r.path("id").asText(),r.path("category").asText());
-        List<ObjectNode> out=new ArrayList<>();
-        for(JsonNode n:state.withArray("DISHES")){
-            String restaurantId=n.path("restaurantId").asText();
-            if(!"on".equals(n.path("status").asText())||!categories.containsKey(restaurantId))continue;
-            ObjectNode dish=((ObjectNode)n).deepCopy();
-            dish.put("category",categories.get(restaurantId));
-            out.add(dish);
+    private ObjectNode payload(ObjectNode state, Item item) {
+        String collection = "dish".equals(item.type()) ? "DISHES" : "RESTAURANTS";
+        for (JsonNode node : state.path(collection)) if (item.id().equals(node.path("id").asText())) {
+            ObjectNode result = ((ObjectNode) node).deepCopy(); result.put("category", item.category()); return result;
         }
+        throw new IllegalStateException("推荐候选不存在");
+    }
+    private ObjectNode entry(ObjectNode state, Scored scored, String uid, String strategy) {
+        ObjectNode out = store.mapper().createObjectNode(), item = payload(state, scored.item());
+        out.set("item", item); out.put("score", scored.score());
+        ObjectNode reason = out.putObject("reason");
+        if ("hot".equals(strategy)) reason.put("text", "近期行为热度推荐").put("kind", "r-hot");
+        else if (!"cold_start".equals(strategy) && scored.itemCf() > 0 && scored.itemCf() >= scored.userCf()) reason.put("text", "与你互动过的美食有相似偏好人群").put("kind", "r-cf");
+        else if (!"cold_start".equals(strategy) && scored.userCf() > 0) reason.put("text", "与你口味相近的用户也喜欢").put("kind", "r-cf");
+        else if (matchesCuisine(state, uid, scored.item().category())) reason.put("text", "符合你设置的" + categoryName(state, scored.item().category()) + "口味偏好").put("kind", "r-profile");
+        else {
+            double rating = "dish".equals(scored.item().type()) ? item.path("rating").asDouble() : rating(state, item);
+            if (rating > 0) reason.put("text", "评分 " + String.format(Locale.ROOT, "%.1f", rating) + "，近期口碑不错").put("kind", "r-hot");
+            else reason.put("text", "结合预算、距离与近期热度推荐").put("kind", "r-near");
+        }
+        // Aggregated feature scores are explainable; neighbors' identifiers/individual histories are never serialized.
+        out.putObject("components").put("userCf", scored.userCf()).put("itemCf", scored.itemCf()).put("profile", scored.profile())
+            .put("popularity", scored.popularity()).put("distance", scored.distance()).put("freshness", scored.freshness());
         return out;
     }
-    private double effectiveRating(ObjectNode state,ObjectNode restaurant){
-        double sum=0,count=0;
-        if(restaurant.hasNonNull("baseRating")){sum=restaurant.path("baseRating").asDouble()*8;count=8;}
-        String restaurantId=restaurant.path("id").asText();
-        for(JsonNode review:state.withArray("REVIEWS")){
-            if(restaurantId.equals(review.path("restaurantId").asText())&&"approved".equals(review.path("auditStatus").asText())){
-                sum+=review.path("rating").asDouble();count++;
-            }
-        }
-        return count==0?0:Math.round(sum/count*10)/10d;
-    }
-    private List<ObjectNode> candidates(ObjectNode state,List<ObjectNode> items,String uid,boolean dish){
-        if(uid==null)return items;
-        Set<String> excludedItems=new HashSet<>(), excludedRestaurants=new HashSet<>();
-        JsonNode userState=state.path("USER_STATE").path(uid);
-        String type=dish?"dish":"restaurant";
-        for(JsonNode id:userState.path("favorites").path(type))excludedItems.add(id.asText());
-        for(JsonNode id:userState.path("checkins"))excludedRestaurants.add(id.asText());
-        for(JsonNode feedback:userState.path("dislikes")){
-            if(type.equals(feedback.path("type").asText()))excludedItems.add(feedback.path("id").asText());
-        }
-        for(JsonNode behavior:state.withArray("BEHAVIORS")){
-            if(uid.equals(behavior.path("userId").asText())&&"dislike".equals(behavior.path("action").asText())&&type.equals(behavior.path("itemType").asText()))excludedItems.add(behavior.path("itemId").asText());
-        }
-        List<ObjectNode> out=new ArrayList<>();
-        for(ObjectNode item:items){
-            String restaurantId=dish?item.path("restaurantId").asText():item.path("id").asText();
-            if(excludedItems.contains(item.path("id").asText())||excludedRestaurants.contains(restaurantId)||violatesAvoids(state,uid,item,dish))continue;
-            out.add(item);
-        }
-        return out;
-    }
-    private double score(ObjectNode state,ObjectNode item,Map<String,Double> interests,String uid,boolean dish){
-        String category=item.path("category").asText();
-        double affinity=interests.getOrDefault(category,0d);
-        double quality=dish?item.path("recommend").asDouble()/20d+item.path("rating").asDouble()/10d:effectiveRating(state,item)+(item.path("featured").asBoolean()?1d:0d);
-        return quality+affinity+profileFit(state,uid,item,dish)+freshness(item.path("createdAt").asLong());
-    }
-    private double freshness(long at){return at<=0?0:Math.max(0,1-(System.currentTimeMillis()-at)/2.592e9);}
-    private Map<String,Double> interests(ObjectNode state,String uid){
-        Map<String,Double> out=new HashMap<>();if(uid==null)return out;
-        for(JsonNode u:state.withArray("USERS"))if(uid.equals(u.path("id").asText()))for(JsonNode c:u.path("profile").path("cuisines"))out.merge(c.asText(),50d,Double::sum);
-        JsonNode userState=state.path("USER_STATE").path(uid);
-        Map<String,Double> favorites=new HashMap<>(),checkins=new HashMap<>(),behaviors=new HashMap<>();
-        for(String type:List.of("restaurant","dish"))for(JsonNode id:userState.path("favorites").path(type))category(state,type,id.asText()).ifPresent(c->favorites.merge(c,10d,Double::sum));
-        favorites.forEach((c,w)->out.merge(c,Math.min(20d,w),Double::sum));
-        for(JsonNode id:userState.path("checkins"))category(state,"restaurant",id.asText()).ifPresent(c->checkins.merge(c,8d,Double::sum));
-        checkins.forEach((c,w)->out.merge(c,Math.min(16d,w),Double::sum));
-        for(JsonNode b:state.withArray("BEHAVIORS")){
-            if(!uid.equals(b.path("userId").asText()))continue;
-            String action=b.path("action").asText();
-            if("favorite".equals(action)||"checkin".equals(action))continue;
-            double w=switch(action){case"rating"->(b.path("rating").asDouble(3)-3)*4;case"review"->3;case"view"->2;case"search_click"->2;case"like"->1;case"dislike"->-12;default->0;};
-            if(w!=0)category(state,b.path("itemType").asText(),b.path("itemId").asText()).ifPresent(c->behaviors.merge(c,w,Double::sum));
-        }
-        behaviors.forEach((c,w)->out.merge(c,Math.max(-20d,Math.min(20d,w)),Double::sum));
-        return out;
-    }
-    private double profileFit(ObjectNode state,String uid,ObjectNode item,boolean dish){
-        ObjectNode user=user(state,uid);if(user==null)return 0d;
-        JsonNode profile=user.path("profile");ObjectNode restaurant=dish?restaurant(state,item.path("restaurantId").asText()):item;
-        if(restaurant==null)return 0d;
-        double score=0d;
-        Set<String> tags=new HashSet<>();for(JsonNode tag:item.path("tags"))tags.add(tag.asText());for(JsonNode tag:restaurant.path("tags"))tags.add(tag.asText());
-        for(JsonNode taste:profile.path("tastes"))if(tags.contains(taste.asText()))score+=3d;
-        double price=restaurant.path("avgPrice").asDouble();double min=profile.path("priceMin").asDouble(0);double max=profile.path("priceMax").asDouble(Double.MAX_VALUE);
-        if(price>=min&&price<=max)score+=3d;else if(price>max)score-=Math.min(4d,(price-max)/30d);
-        for(JsonNode district:profile.path("districts"))if(district.asText().equals(restaurant.path("district").asText())){score+=3d;break;}
-        return score;
-    }
-    private boolean violatesAvoids(ObjectNode state,String uid,ObjectNode item,boolean dish){
-        ObjectNode user=user(state,uid);if(user==null)return false;
-        JsonNode avoids=user.path("profile").path("avoids");if(!avoids.isArray()||avoids.isEmpty())return false;
-        ObjectNode restaurant=dish?restaurant(state,item.path("restaurantId").asText()):item;
-        String text=(item.path("name").asText()+" "+item.path("tags").toString()+" "+(restaurant==null?"":restaurant.path("name").asText()+" "+restaurant.path("tags").toString()));
-        for(JsonNode avoid:avoids){String value=avoid.asText();if(("海鲜过敏".equals(value)&&text.matches(".*(海鲜|虾|刺身|蟹|贝).*"))||("花生过敏".equals(value)&&text.contains("花生")))return true;}
+    private boolean matchesCuisine(ObjectNode state, String uid, String category) {
+        for (JsonNode user : state.path("USERS")) if (user.path("id").asText().equals(uid)) for (JsonNode c : user.path("profile").path("cuisines")) if (category.equals(c.asText())) return true;
         return false;
     }
-    private Optional<String> category(ObjectNode state,String type,String id){
-        if("restaurant".equals(type)){ObjectNode restaurant=restaurant(state,id);return restaurant==null||restaurant.path("category").asText().isBlank()?Optional.empty():Optional.of(restaurant.path("category").asText());}
-        if("dish".equals(type)){for(JsonNode dish:state.withArray("DISHES"))if(id.equals(dish.path("id").asText()))return category(state,"restaurant",dish.path("restaurantId").asText());}
-        return Optional.empty();
+    private String categoryName(ObjectNode state, String category) { for (JsonNode c : state.path("CATEGORIES")) if (category.equals(c.path("id").asText())) return c.path("name").asText(); return category; }
+    private double rating(ObjectNode state, ObjectNode restaurant) {
+        double sum = restaurant.path("baseRating").asDouble() * 8; int count = restaurant.hasNonNull("baseRating") ? 8 : 0;
+        for (JsonNode review : state.path("REVIEWS")) if (restaurant.path("id").asText().equals(review.path("restaurantId").asText()) && "approved".equals(review.path("auditStatus").asText())) { sum += review.path("rating").asDouble(); count++; }
+        return count == 0 ? 0 : Math.round(sum / count * 10) / 10d;
     }
-    private ObjectNode user(ObjectNode state,String uid){if(uid==null)return null;for(JsonNode node:state.withArray("USERS"))if(uid.equals(node.path("id").asText()))return(ObjectNode)node;return null;}
-    private ObjectNode restaurant(ObjectNode state,String id){for(JsonNode node:state.withArray("RESTAURANTS"))if(id.equals(node.path("id").asText()))return(ObjectNode)node;return null;}
 }

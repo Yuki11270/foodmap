@@ -36,9 +36,20 @@ jobs:
       - name: Verify and package backend
         run: mvn -B clean verify
         working-directory: foodmap-server
+      - name: Reproduce recommendation evaluation
+        shell: pwsh
+        run: |
+          ./evaluation/run.ps1 -SkipCompile
+          git diff --exit-code -- evaluation/reports
       - name: Save runnable JAR
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: foodmap-server
           path: foodmap-server/target/foodmap-server-1.0.0.jar
+          retention-days: 7
+      - name: Save recommendation evaluation
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: foodmap-evaluation
+          path: evaluation/reports/
           retention-days: 7

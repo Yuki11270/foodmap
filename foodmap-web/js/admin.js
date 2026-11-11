@@ -130,7 +130,7 @@
   /* ==================== 商家：餐厅维护 ==================== */
   Pages.MerchantRestaurant = {
     data: function () {
-      return { editing: null, form: {}, err: '', saving: false };
+      return { editing: null, form: {}, err: '', saving: false, uploading: false };
     },
     computed: {
       s: function () { return window.store; },
@@ -138,13 +138,14 @@
     },
     methods: {
       startEdit: function (r) {
+        if (this.saving) return;
         this.editing = r ? r.id : 'new';
-        this.form = r ? { name: r.name, category: r.category, avgPrice: r.avgPrice, district: r.district, phone: r.phone, hours: r.hours, address: r.address, tags: r.tags.slice() }
-          : { name: '', category: 'chuancai', avgPrice: 50, district: ((merchantOf() || {}).profile || {}).districts ? merchantOf().profile.districts[0] : 'wenhui', phone: '', hours: '10:00-21:00', address: '', tags: [] };
+        this.form = r ? { name: r.name, image: r.image || '', category: r.category, avgPrice: r.avgPrice, district: r.district, phone: r.phone, hours: r.hours, address: r.address, tags: r.tags.slice() }
+          : { name: '', image: '', category: 'chuancai', avgPrice: 50, district: ((merchantOf() || {}).profile || {}).districts ? merchantOf().profile.districts[0] : 'wenhui', phone: '', hours: '10:00-21:00', address: '', tags: [] };
         this.err = '';
       },
       save: function () {
-        if (this.saving) return;
+        if (this.saving || this.uploading) return;
         this.err = '';
         if (!this.form.name.trim()) { this.err = '请填写餐厅名称'; return; }
         var m = merchantOf();
@@ -162,7 +163,7 @@
         if (this.editing === 'new') {
           var id = 'r' + (++window.DB._seq.restaurant);
           var created = {
-            id: id, merchantId: m.merchantId, name: this.form.name.trim(), category: this.form.category,
+            id: id, merchantId: m.merchantId, name: this.form.name.trim(), image: this.form.image, category: this.form.category,
             district: selectedDistrict.id, address: this.form.address || '待补充', lng: selectedDistrict.lng, lat: selectedDistrict.lat,
             avgPrice: +this.form.avgPrice || 50, phone: this.form.phone, hours: this.form.hours,
             tags: this.form.tags.slice(), hue: Math.floor(Math.random() * 360), status: 'pending', createdAt: Date.now(), baseRating: null
@@ -174,6 +175,7 @@
           var r = window.store.restaurantById(this.editing);
           if (!r || r.merchantId !== m.merchantId) { this.err = '不能修改其他商家的餐厅'; return; }
           r.name = this.form.name.trim(); r.category = this.form.category; r.avgPrice = +this.form.avgPrice || r.avgPrice;
+          r.image = this.form.image;
           r.district = selectedDistrict.id; r.lng = selectedDistrict.lng; r.lat = selectedDistrict.lat;
           r.phone = this.form.phone; r.hours = this.form.hours; r.address = this.form.address; r.tags = this.form.tags.slice();
           r.status = 'pending';
@@ -206,6 +208,7 @@
       '  <fm-modal v-if="editing" :wide="true" :title="editing === \'new\' ? \'新增餐厅\' : \'编辑餐厅\'" @close="editing = null">' +
       '    <h2 style="margin-bottom:16px">{{ editing === \'new\' ? \'新增餐厅\' : \'编辑餐厅\' }}</h2>' +
       '    <div class="field"><label>名称 *</label><input class="input" v-model="form.name"></div>' +
+      '    <div class="field"><label>门店封面</label><fm-image-picker :key="editing" :model-value="form.image ? [form.image] : []" :max="1" :disabled="saving" @update:model-value="form.image = $event[0] || \'\'" @busy="uploading = $event"></fm-image-picker></div>' +
       '    <div class="field"><label>品类</label><select class="select" v-model="form.category"><option v-for="c in s.categories" :key="c.id" :value="c.id">{{ c.emoji }} {{ c.name }}</option></select></div>' +
       '    <div class="field"><label>人均价格（¥）</label><input class="input" type="number" min="1" v-model="form.avgPrice"></div>' +
       '    <div class="field"><label>所在商圈</label><select class="select" v-model="form.district"><option v-for="d in s.districts" :key="d.id" :value="d.id">{{ d.name }}</option></select></div>' +
@@ -215,7 +218,7 @@
       '    <div class="field"><label>特色标签</label><div class="tag-picker">' +
       '      <button v-for="t in s.tags.taste.concat(s.tags.scene)" :key="t" class="tag-opt" :class="{on: form.tags.indexOf(t) >= 0}" @click="toggleTag(t)">{{ t }}</button></div></div>' +
       '    <div v-if="err" class="field err">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-sm" :disabled="saving" @click="save">{{ saving ? "保存中…" : "保存" }}</button> ' +
+      '    <button class="btn btn-primary btn-sm" :disabled="saving || uploading" @click="save">{{ saving ? "保存中…" : "保存" }}</button> ' +
       '    <button class="btn btn-ghost btn-sm" @click="editing = null">取消</button>' +
       '  </fm-modal>' +
       '</admin-shell>'
@@ -223,7 +226,7 @@
 
   /* ==================== 商家：菜品维护 ==================== */
   Pages.MerchantDishes = {
-    data: function () { return { editing: null, form: {}, err: '', saving: false }; },
+    data: function () { return { editing: null, form: {}, err: '', saving: false, uploading: false }; },
     computed: {
       s: function () { return window.store; },
       rests: function () { return myRestaurants(); },
@@ -234,13 +237,14 @@
     },
     methods: {
       startEdit: function (d) {
+        if (this.saving) return;
         this.editing = d ? d.id : 'new';
-        this.form = d ? { name: d.name, price: d.price, desc: d.desc, restaurantId: d.restaurantId, tags: d.tags.slice() }
-          : { name: '', price: 20, desc: '', restaurantId: this.rests.length ? this.rests[0].id : '', tags: [] };
+        this.form = d ? { name: d.name, image: d.image || '', price: d.price, desc: d.desc, restaurantId: d.restaurantId, tags: d.tags.slice() }
+          : { name: '', image: '', price: 20, desc: '', restaurantId: this.rests.length ? this.rests[0].id : '', tags: [] };
         this.err = '';
       },
       save: function () {
-        if (this.saving) return;
+        if (this.saving || this.uploading) return;
         this.err = '';
         if (!this.form.name.trim()) { this.err = '请填写菜品名称'; return; }
         var self = this;
@@ -257,7 +261,7 @@
         if (this.editing === 'new') {
           var id = 'd' + (++window.DB._seq.dish);
           var created = {
-            id: id, restaurantId: this.form.restaurantId, name: this.form.name.trim(), price: +this.form.price || 20,
+            id: id, restaurantId: this.form.restaurantId, name: this.form.name.trim(), image: this.form.image, price: +this.form.price || 20,
             desc: this.form.desc, tags: this.form.tags.slice(), rating: 0, status: 'pending', recommend: 50,
             hue: Math.floor(Math.random() * 360)
           };
@@ -268,6 +272,7 @@
           var d = window.store.dishById(this.editing);
           if (!d || !this.rests.some(function (r) { return r.id === d.restaurantId; })) { this.err = '不能修改其他商家的菜品'; return; }
           d.name = this.form.name.trim(); d.price = +this.form.price || d.price; d.desc = this.form.desc; d.tags = this.form.tags.slice();
+          d.image = this.form.image;
           d.status = 'pending';
           if (window.FoodMapApi) window.FoodMapApi.send('/merchant/dishes/' + d.id, 'PUT', d);
           window.store.toast('菜品资料已提交，审核通过后上架');
@@ -302,11 +307,12 @@
       '    <div class="field"><label>所属餐厅</label><select class="select" v-model="form.restaurantId"><option v-for="r in rests" :key="r.id" :value="r.id">{{ r.name }}</option></select></div>' +
       '    <div class="field"><label>名称 *</label><input class="input" v-model="form.name"></div>' +
       '    <div class="field"><label>价格（¥）</label><input class="input" type="number" min="1" v-model="form.price"></div>' +
+      '    <div class="field"><label>菜品图片</label><fm-image-picker :key="editing" :model-value="form.image ? [form.image] : []" :max="1" :disabled="saving" @update:model-value="form.image = $event[0] || \'\'" @busy="uploading = $event"></fm-image-picker></div>' +
       '    <div class="field"><label>描述</label><input class="input" v-model="form.desc"></div>' +
       '    <div class="field"><label>口味标签</label><div class="tag-picker">' +
       '      <button v-for="t in s.tags.taste" :key="t" class="tag-opt" :class="{on: form.tags.indexOf(t) >= 0}" @click="toggleTag(t)">{{ t }}</button></div></div>' +
       '    <div v-if="err" class="field err">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-sm" :disabled="saving" @click="save">{{ saving ? "保存中…" : "保存" }}</button> ' +
+      '    <button class="btn btn-primary btn-sm" :disabled="saving || uploading" @click="save">{{ saving ? "保存中…" : "保存" }}</button> ' +
       '    <button class="btn btn-ghost btn-sm" @click="editing = null">取消</button>' +
       '  </fm-modal>' +
       '</admin-shell>'
@@ -502,6 +508,17 @@
       }
     },
     methods: {
+      auditContent: function (item) {
+        var s = window.store;
+        var rows = { review: s.reviews, guide: s.guides, restaurant: s.restaurants, dish: s.dishes, merchant: s.merchantApps };
+        return (rows[item.type] || []).find(function (row) { return row.id === item.id; }) || {};
+      },
+      auditImages: function (item) {
+        var content = this.auditContent(item), urls = (content.imageUrls || []).slice();
+        var cover = content.image || content.coverImage;
+        if (cover && urls.indexOf(cover) < 0) urls.unshift(cover);
+        return urls;
+      },
       doAudit: function (item, approve) {
         var reason = approve ? '符合平台发布要求' : '内容不符合平台发布要求';
         window.store.audit(item.type, item.id, approve, reason);
@@ -549,7 +566,7 @@
       '  <div v-if="tab === \'pending\'">' +
       '    <div v-for="it in pending" :key="it.type + it.id" class="fr-card" style="padding:16px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
       '      <span class="pill" :class="it.type === \'merchant\' ? \'purple\' : \'blue\'">{{ it.typeName }}</span>' +
-      '      <div style="flex:1;min-width:220px"><b>{{ it.title }}</b><div class="card-meta">{{ it.summary }}</div></div>' +
+      '      <div style="flex:1;min-width:220px"><b>{{ it.title }}</b><div class="card-meta">{{ it.summary }}</div><details class="audit-preview"><summary>查看完整内容与图片</summary><p>{{ auditContent(it).content || auditContent(it).desc || auditContent(it).address || it.summary }}</p><div class="guide-gallery"><fm-image v-for="(url, i) in auditImages(it)" :key="url" :src="url" :alt="\'待审核图片 \' + (i + 1)"></fm-image></div></details></div>' +
       '      <button class="btn btn-primary btn-sm" @click="doAudit(it, true)">通过</button>' +
       '      <button class="btn btn-danger btn-sm" @click="doAudit(it, false)">拒绝</button>' +
       '    </div>' +
@@ -567,7 +584,7 @@
       '    <td><span class="pill" :class="[\'approved\', \'open\', \'on\'].indexOf(l.result) >= 0 ? \'green\' : \'red\'">{{ {approved:\'通过\',open:\'通过\',on:\'通过\',rejected:\'拒绝\',offline:\'下架\'}[l.result] }}</span></td>' +
       '    <td>{{ reasonLabel(l) }}</td><td>{{ new Date(l.at).toLocaleString(\'zh-CN\') }}</td></tr>' +
       '  </tbody></table></div>' +
-      '  </fm-modal>' +
+      '  </div>' +
       '</admin-shell>'
   };
 

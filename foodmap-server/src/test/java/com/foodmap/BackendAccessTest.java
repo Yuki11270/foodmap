@@ -197,7 +197,7 @@ class BackendAccessTest {
         mvc.perform(get("/api/users/me").header("Authorization", token)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(401));
         mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(java.util.Map.of("refreshToken", session.path("refreshToken").asText()))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         JsonNode result = bootstrap(token);
         assertTrue(result.path("__CURRENT_USER_ID").isNull());
         assertEquals(0, result.path("USER_STATE").size());
