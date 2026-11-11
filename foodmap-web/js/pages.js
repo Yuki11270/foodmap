@@ -7,10 +7,13 @@
 
   /* ==================== 首页 ==================== */
   Pages.Home = {
-    data: function () { return { remoteFeed: null, userChangedHandler: null, recommendationChangedHandler: null, recommendationTimer: null, recommendationSeq: 0 }; },
+    data: function () { return { remoteFeed: null, recommendationFailed: false, userChangedHandler: null, recommendationChangedHandler: null, recommendationTimer: null, recommendationSeq: 0 }; },
     computed: {
       s: function () { return window.store; },
-      feed: function () { return this.remoteFeed || window.Rec.getHomeFeed(); },
+      feed: function () {
+        if (window.FoodMapApi && window.FoodMapApi.online) return this.remoteFeed || { strategy: this.recommendationFailed ? 'fallback' : 'loading', restaurants: window.store.hotRestaurants(6), dishes: window.store.hotDishes(4) };
+        return window.Rec.getHomeFeed();
+      },
       hotRank: function () { return window.store.hotRestaurants(5); },
       valueRank: function () {
         var s = window.store;
@@ -22,7 +25,7 @@
           .sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 5);
       },
       guides: function () { return window.store.hotGuides(3); },
-      /* 推荐网格：三行两列，餐厅/菜品交替，避免单侧空白 */
+      /* 推荐网格：桌面三列，餐厅/菜品交替。 */
       recGrid: function () {
         var strategy = this.feed.strategy;
         var rs = this.feed.restaurants || [], ds = this.feed.dishes || [];
@@ -57,10 +60,11 @@
       loadRecommendations: function () {
         var self = this;
         var seq = ++this.recommendationSeq;
+        this.remoteFeed = null; this.recommendationFailed = false;
         if (window.FoodMapApi && window.FoodMapApi.online) {
           window.FoodMapApi.recommendHome().then(function (feed) {
             if (seq === self.recommendationSeq) self.remoteFeed = feed;
-          }).catch(function () { if (seq === self.recommendationSeq) self.remoteFeed = null; });
+          }).catch(function () { if (seq === self.recommendationSeq) self.recommendationFailed = true; });
         } else {
           this.remoteFeed = null;
         }
@@ -74,7 +78,8 @@
       '  <hero-carousel></hero-carousel>' +
       '  <home-discovery></home-discovery>' +
       '  <div id="home-recommendations" class="home-recommendations-anchor">' +
-      '  <section class="section" v-if="feed.strategy === \'fallback\'">' +
+      '  <section class="section" v-if="feed.strategy === \'loading\'" role="status"><div class="section-title">正在为你加载推荐…</div></section>' +
+      '  <section class="section" v-else-if="feed.strategy === \'fallback\'">' +
       '    <div class="section-title">热门推荐 <span class="sub">推荐服务暂不可用，已为你降级为城市热门榜</span></div>' +
       '    <div class="waterfall"><restaurant-card v-for="r in feed.restaurants" :key="r.id" :r="r"></restaurant-card></div>' +
       '  </section>' +
@@ -280,7 +285,7 @@
     methods: {
       fav: function () { window.store.toggleFavorite('restaurant', this.id); },
       checkin: function () { window.store.checkin(this.id); },
-      dislike: function () { if (window.store.dislike('restaurant', this.id)) window.location.hash = '#/restaurants'; }
+      dislike: async function () { var result = await window.store.dislike('restaurant', this.id); if (result === true || (result && result.ok)) window.location.hash = '#/restaurants'; }
     },
     template:
       '<div v-if="r" class="restaurant-detail-page">' +
@@ -371,7 +376,7 @@
     mounted: function () { if (this.d) window.store.recordView('dish', this.id, this.d.name); },
     methods: {
       fav: function () { window.store.toggleFavorite('dish', this.id); },
-      dislike: function () { if (window.store.dislike('dish', this.id)) window.history.back(); }
+      dislike: async function () { var result = await window.store.dislike('dish', this.id); if (result === true || (result && result.ok)) window.history.back(); }
     },
     template:
       '<div v-if="d">' +
@@ -497,6 +502,7 @@
       '    <div class="guide-article-meta"><fm-avatar v-if="author" :user="author" class="ava-s"></fm-avatar><span>{{ author ? author.nickname : \'\' }}</span><time>{{ new Date(g.createdAt).toLocaleDateString("zh-CN") }}</time><span>{{ g.viewCount }} 阅读</span><span v-for="t in g.tags" :key="t" class="pill gray">{{ t }}</span></div>' +
       '    <div class="guide-article-cover"><fm-cover :hue="g.hue" :emoji="g.coverEmoji" :image="g.coverImage" :alt="g.title"></fm-cover></div>' +
       '    <div class="guide-article-layout"><aside class="guide-article-aside"><span>NOTE</span><b>{{ g.likeCount }}</b><small>LIKES</small></aside><div class="guide-article-body"><p v-for="(p, i) in paragraphs" :key="i">{{ p }}</p>' +
+      '      <div v-if="g.imageUrls && g.imageUrls.length" class="guide-gallery"><fm-image v-for="(url, i) in g.imageUrls" :key="url" :src="url" :alt="\'攻略图片 \' + (i + 1)"></fm-image></div>' +
       '      <div class="guide-article-actions">' +
       '        <button class="btn" :class="liked ? \'btn-danger\' : \'btn-ghost\'" @click="like">{{ liked ? "已赞" : "点赞" }}（{{ g.likeCount }}）</button>' +
       '        <button class="btn" :class="faved ? \'btn-danger\' : \'btn-ghost\'" @click="fav">{{ faved ? "已收藏" : "收藏" }}</button>' +
@@ -516,9 +522,9 @@
     data: function () {
       return {
         tab: (this.query && this.query.type) || 'review',
-        rv: { restaurantId: (this.query && this.query.restaurant) || '', dishId: '', rating: 5, content: '', perCapita: '', partySize: '', mealTime: '', images: 0 },
-        gd: { title: '', content: '', tags: [], restaurantIds: [], coverEmoji: '📝' },
-        err: ''
+        rv: { restaurantId: (this.query && this.query.restaurant) || '', dishId: '', rating: 5, content: '', perCapita: '', partySize: '', mealTime: '', imageUrls: [] },
+        gd: { title: '', content: '', tags: [], restaurantIds: [], coverEmoji: '📝', imageUrls: [] },
+        err: '', submitting: false, reviewUploading: false, guideUploading: false
       };
     },
     computed: {
@@ -532,24 +538,32 @@
     mounted: function () { window.store.requireLogin(); },
     methods: {
       toggle: function (arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); },
-      submitReview: function () {
+      submitReview: async function () {
+        if (this.submitting || this.reviewUploading) return;
         this.err = '';
         if (!this.rv.restaurantId) { this.err = '请选择餐厅'; return; }
         if (this.contentLen < 10 || this.contentLen > 1000) { this.err = '正文需 10～1000 字（当前 ' + this.contentLen + ' 字）'; return; }
-        window.store.publishReview({
+        this.submitting = true;
+        var result = await window.store.publishReview({
           restaurantId: this.rv.restaurantId, dishId: this.rv.dishId || null, rating: this.rv.rating,
           content: this.rv.content.trim(), perCapita: this.rv.perCapita ? +this.rv.perCapita : null,
           partySize: this.rv.partySize ? +this.rv.partySize : null, mealTime: this.rv.mealTime || null,
-          images: +this.rv.images || 0
+          imageUrls: this.rv.imageUrls.slice()
         });
+        this.submitting = false;
+        if (!result || result.ok === false) { this.err = result ? result.msg : '请先登录'; return; }
         this.rv.content = '';
         window.location.hash = '#/restaurants/' + this.rv.restaurantId;
       },
-      submitGuide: function () {
+      submitGuide: async function () {
+        if (this.submitting || this.guideUploading) return;
         this.err = '';
         if (this.gd.title.trim().length < 4) { this.err = '标题至少 4 个字'; return; }
         if (this.gd.content.trim().length < 30) { this.err = '正文至少 30 个字'; return; }
-        window.store.publishGuide(this.gd);
+        this.submitting = true;
+        var result = await window.store.publishGuide(Object.assign({}, this.gd, { coverImage: this.gd.imageUrls[0] || '' }));
+        this.submitting = false;
+        if (!result || result.ok === false) { this.err = result ? result.msg : '请先登录'; return; }
         window.location.hash = '#/guides';
       }
     },
@@ -584,8 +598,8 @@
       '        <input class="input" type="number" min="1" v-model="rv.partySize" placeholder="几人同行">' +
       '        <select class="select" v-model="rv.mealTime"><option value="">用餐时段</option><option>早餐</option><option>午餐</option><option>下午茶</option><option>晚餐</option><option>夜宵</option></select>' +
       '      </div></div>' +
-      '      <div class="field"><label>图片（模拟，最多 9 张）</label><select class="select publish-image-select" v-model="rv.images"><option v-for="i in 10" :key="i-1" :value="i-1">{{ i-1 }} 张</option></select></div>' +
-      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" @click="submitReview">提交点评</button>' +
+      '      <div class="field"><label>用餐图片（可选）</label><fm-image-picker v-model="rv.imageUrls" :disabled="submitting" @busy="reviewUploading = $event"></fm-image-picker></div>' +
+      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" :disabled="submitting || reviewUploading" @click="submitReview">{{ submitting ? "提交中…" : "提交点评" }}</button>' +
       '    </div>' +
       '    <aside class="publish-note"><span class="publish-note-line">01 / DINING LOG</span><h3>让一顿饭，留下可参考的细节。</h3><p>真实、具体、有自己的判断，这就是一条好点评的分量。</p><div class="publish-note-rule"></div><small>FoodMap editorial desk</small></aside>' +
       '  </div>' +
@@ -597,7 +611,8 @@
       '      <div class="field"><label>标签</label><div class="tag-picker"><button v-for="t in s.tags.scene.concat(s.tags.taste)" :key="t" class="tag-opt" :class="{on: gd.tags.indexOf(t) >= 0}" @click="toggle(gd.tags, t)">{{ t }}</button></div></div>' +
       '      <div class="field"><label>关联餐厅</label><div class="tag-picker"><button v-for="r in openRests" :key="r.id" class="tag-opt" :class="{on: gd.restaurantIds.indexOf(r.id) >= 0}" @click="toggle(gd.restaurantIds, r.id)">{{ r.name }}</button></div></div>' +
       '      <div class="field"><label>封面</label><div class="tag-picker publish-cover-picker"><button v-for="e in [\'📝\',\'🌶️\',\'🍣\',\'🍰\',\'🍲\',\'☕\',\'🍢\',\'🥟\']" :key="e" class="tag-opt" :class="{on: gd.coverEmoji === e}" @click="gd.coverEmoji = e">{{ e }}</button></div></div>' +
-      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" @click="submitGuide">提交攻略</button>' +
+      '      <div class="field"><label>攻略图片（第一张作为封面）</label><fm-image-picker v-model="gd.imageUrls" :disabled="submitting" @busy="guideUploading = $event"></fm-image-picker></div>' +
+      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" :disabled="submitting || guideUploading" @click="submitGuide">{{ submitting ? "提交中…" : "提交攻略" }}</button>' +
       '    </div>' +
       '    <aside class="publish-note"><span class="publish-note-line">02 / CITY GUIDE</span><h3>从一顿饭出发，留下城市的线索。</h3><p>一条清晰的路线，一些亲自验证过的细节，足以让攻略变得有用。</p><div class="publish-note-rule"></div><small>FoodMap editorial desk</small></aside>' +
       '  </div>' +
@@ -608,7 +623,7 @@
   Pages.Profile = {
     props: ['query'],
     data: function () {
-      return { tab: 'base', favTab: 'restaurant', editingReview: null, reviewDraft: {}, showEditProfile: false, showEditPrefs: false, showChangePwd: false };
+      return { tab: 'base', favTab: 'restaurant', editingReview: null, reviewDraft: {}, reviewUploading: false, reviewSaving: false, showEditProfile: false, showEditPrefs: false, showChangePwd: false };
     },
     computed: {
       s: function () { return window.store; },
@@ -658,9 +673,17 @@
       statusCls: function (st) {
         return { approved: 'green', pending: 'blue', rejected: 'red', offline: 'gray' }[st] || 'gray';
       },
-      startReviewEdit: function (rv) { this.editingReview = rv; this.reviewDraft = { rating: rv.rating, content: rv.content, perCapita: rv.perCapita, partySize: rv.partySize, mealTime: rv.mealTime, dishId: rv.dishId }; },
-      saveReviewEdit: async function () { if (!this.reviewDraft.content.trim()) { window.store.toast('请填写点评内容'); return; } var res = await window.store.updateReview(this.editingReview.id, this.reviewDraft); if (!res.ok) { window.store.toast(res.msg); return; } this.editingReview = null; window.store.toast('点评已更新，等待重新审核'); },
-      removeReview: async function (rv) { if (!window.confirm('确定删除这条点评吗？删除后无法恢复。')) return; var res = await window.store.deleteReview(rv.id); window.store.toast(res.ok ? '点评已删除' : res.msg); }
+      startReviewEdit: function (rv) { this.editingReview = rv; this.reviewDraft = { rating: rv.rating, content: rv.content, perCapita: rv.perCapita, partySize: rv.partySize, mealTime: rv.mealTime, dishId: rv.dishId, imageUrls: (rv.imageUrls || []).slice() }; },
+      saveReviewEdit: async function () {
+        if (this.reviewUploading || this.reviewSaving) return;
+        if (!this.reviewDraft.content.trim()) { window.store.toast('请填写点评内容'); return; }
+        this.reviewSaving = true;
+        var res = await window.store.updateReview(this.editingReview.id, this.reviewDraft);
+        this.reviewSaving = false;
+        if (!res.ok) { window.store.toast(res.msg); return; }
+        this.editingReview = null; window.store.toast(res.msg || '点评已更新，等待重新审核');
+      },
+      removeReview: async function (rv) { if (!window.confirm('确定删除这条点评吗？删除后无法恢复。')) return; var res = await window.store.deleteReview(rv.id); window.store.toast(res.msg || (res.ok ? '点评已删除' : '删除失败')); }
     },
     template:
       '<div v-if="me" class="profile-layout">' +
@@ -755,8 +778,8 @@
       '      <div class="pf-panel">' +
       '        <h3>账号安全</h3>' +
       '        <div class="pf-safe-row">' +
-      '          <div class="pf-d"><b>登录密码</b><p>定期更换密码可提升账号安全性。</p></div>' +
-      '          <button class="btn btn-sm" @click="showChangePwd = true">修改密码</button>' +
+      '          <div class="pf-d"><b>密码与登录设备</b><p>修改密码或退出所有设备；现有会话立即失效。</p></div>' +
+      '          <button class="btn btn-sm" @click="showChangePwd = true">管理账号安全</button>' +
       '        </div>' +
       '      </div>' +
       '    </div>' +
@@ -766,7 +789,7 @@
       '  <edit-profile-dialog v-if="showEditProfile" @close="showEditProfile = false"></edit-profile-dialog>' +
       '  <edit-prefs-dialog v-if="showEditPrefs" @close="showEditPrefs = false"></edit-prefs-dialog>' +
       '  <change-password-dialog v-if="showChangePwd" @close="showChangePwd = false"></change-password-dialog>' +
-      '  <fm-modal v-if="editingReview" title="编辑点评" @close="editingReview=null"><h2 style="margin-bottom:14px">编辑点评</h2><div class="field"><label>评分</label><select class="select" v-model.number="reviewDraft.rating"><option v-for="n in 5" :value="n">{{ n }} 星</option></select></div><div class="field"><label>点评内容</label><textarea class="textarea" rows="5" v-model="reviewDraft.content"></textarea></div><button class="btn btn-primary" @click="saveReviewEdit">保存并重新审核</button></fm-modal>' +
+      '  <fm-modal v-if="editingReview" title="编辑点评" @close="editingReview=null"><h2 style="margin-bottom:14px">编辑点评</h2><div class="field"><label>评分</label><select class="select" v-model.number="reviewDraft.rating"><option v-for="n in 5" :value="n">{{ n }} 星</option></select></div><div class="field"><label>点评内容</label><textarea class="textarea" rows="5" v-model="reviewDraft.content"></textarea></div><div class="field"><label>用餐图片</label><fm-image-picker v-model="reviewDraft.imageUrls" :disabled="reviewSaving" @busy="reviewUploading = $event"></fm-image-picker></div><button class="btn btn-primary" :disabled="reviewSaving || reviewUploading" @click="saveReviewEdit">保存并重新审核</button></fm-modal>' +
       '</div>'
   };
 

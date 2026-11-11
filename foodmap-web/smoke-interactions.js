@@ -13,6 +13,7 @@ async function main() {
   const dom = await JSDOM.fromFile(path.join(__dirname, 'index.html'), {
     runScripts: 'dangerously',
     resources: 'usable',
+    beforeParse(win) { win.scrollTo = function () {}; },
     pretendToBeVisual: true
   });
   const win = dom.window;
@@ -30,6 +31,19 @@ async function main() {
   }
   function login(u) { const r = store.login(u, '123456'); if (!r.ok) throw new Error('登录失败 ' + u); }
   function logout() { store.logout(); }
+
+  ok('离线预览明确说明数据不持久化', win.document.querySelector('.preview-notice').textContent.includes('刷新后还原'));
+  ok('键盘可跳转至主要内容', !!win.document.querySelector('.skip-link') && win.document.querySelector('main').getAttribute('tabindex') === '-1');
+  win.document.querySelector('.skip-link').click();
+  ok('跳转链接实际聚焦主要内容', win.document.activeElement === win.document.querySelector('main'));
+  const discoverySearch = win.document.querySelector('.home-search input');
+  discoverySearch.value = '水煮鱼';
+  discoverySearch.dispatchEvent(new win.Event('input', { bubbles: true }));
+  discoverySearch.closest('form').dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+  await tick(win);
+  ok('首页搜索直接进入对应结果', win.location.hash === '#/search?q=' + encodeURIComponent('水煮鱼') && win.document.querySelector('main').textContent.includes('水煮鱼'));
+  win.location.hash = '#/';
+  await tick(win);
 
   console.log('== §13.2-1 冷启动：新用户兴趣标签 ==');
   {
@@ -286,6 +300,27 @@ async function main() {
     store.users.find(u => u.id === 'u1').status = 'disabled';
     ok('被禁用账号不可登录', !store.login('user1', '123456').ok);
     store.users.find(u => u.id === 'u1').status = 'active';
+    logout();
+  }
+
+  console.log('== 图片选择与账号安全 ==');
+  {
+    login('user1');
+    win.location.hash = '#/publish'; await tick(win);
+    ok('发布页提供JPEG/PNG多图文件选择', !!win.document.querySelector('input[type="file"][multiple][accept="image/jpeg,image/png"]'));
+    ok('离线选图明确说明刷新不保留', win.document.querySelector('.image-picker-hint').textContent.includes('离线预览'));
+    const pickerDef = win.FM_COMPONENTS['fm-image-picker'];
+    const picker = Object.assign(pickerDef.data(), pickerDef.methods, { modelValue: [], max: 9, online: false, disabled: false });
+    picker.$emit = (name, value) => { if (name === 'update:modelValue') picker.modelValue = value; };
+    await picker.select({ target: { files: [new win.File(['svg'], 'bad.svg', { type: 'image/svg+xml' })], value: '' } });
+    ok('不允许将SVG作为上传图片', picker.error.includes('JPG / PNG') && picker.modelValue.length === 0);
+    await picker.select({ target: { files: [new win.File(['preview'], 'preview.png', { type: 'image/png' })], value: '' } });
+    ok('离线图片仅保存在本次页面状态', picker.modelValue[0].startsWith('data:image/png'));
+    win.location.hash = '#/profile'; await tick(win);
+    [...win.document.querySelectorAll('.pf-nav button')].find(button => button.textContent === '账号安全').click(); await tick(win);
+    [...win.document.querySelectorAll('button')].find(button => button.textContent === '管理账号安全').click(); await tick(win);
+    ok('账号安全提供退出所有设备入口', win.document.body.textContent.includes('退出所有设备'));
+    win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(win);
     logout();
   }
 

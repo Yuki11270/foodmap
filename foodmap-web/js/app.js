@@ -41,9 +41,8 @@
     var path = qIdx >= 0 ? h.slice(0, qIdx) : h;
     var query = {};
     if (qIdx >= 0) {
-      h.slice(qIdx + 1).split('&').forEach(function (kv) {
-        var p = kv.split('=');
-        if (p[0]) query[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || '');
+      new URLSearchParams(h.slice(qIdx + 1)).forEach(function (value, key) {
+        if (key) query[key] = value;
       });
     }
     return { path: path, query: query, full: h };
@@ -113,6 +112,7 @@
     data: function () {
       return {
         store: window.store,
+        connection: window.FoodMapApi ? window.FoodMapApi.connection : { status: 'offline', message: '' },
         route: { full: '/', comp: Pages.Home, props: {} }
       };
     },
@@ -138,7 +138,11 @@
       }
     },
     methods: {
+      retryConnection: function () {
+        if (window.FoodMapApi) window.FoodMapApi.retry();
+      },
       sync: function () {
+        if (this.connection.status === 'loading' || this.connection.status === 'error') return;
         this.route = resolve();
         window.scrollTo(0, 0);
       },
@@ -180,13 +184,14 @@
     app.component(name, Pages[name]);
   });
 
+  // Mount the shell immediately so slow requests have a visible loading state.
+  app.mount('#app');
   var boot = window.FoodMapApi ? window.FoodMapApi.ready : Promise.resolve(null);
   boot.then(function (snapshot) {
     if (snapshot && window.FoodMapApi) window.FoodMapApi.hydrate(snapshot);
-    app.mount('#app');
+    window.dispatchEvent(new Event('foodmap:user-changed'));
   }).catch(function (e) {
-    console.warn('初始化失败，使用离线模式继续渲染：', e && e.message);
-    app.mount('#app');
+    console.warn('FoodMap 初始化失败：', e && e.message);
   });
 
   // 测试钩子

@@ -2,6 +2,12 @@ foodmap-server/target/
 foodmap-data/
 foodmap-server-build-tmp/
 .docx-work/
+_docx_hd_work/
+node_modules/
+*.tmp
+.env
+.env.*
+!.env.example
 ~$*
 *.log
 .DS_Store

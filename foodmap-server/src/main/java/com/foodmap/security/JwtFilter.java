@@ -16,12 +16,18 @@ import java.util.List;
 @Component
 public class JwtFilter extends OncePerRequestFilter {
     private final JwtService jwt;
-    public JwtFilter(JwtService jwt) { this.jwt = jwt; }
+    private final AuthService auth;
+    public JwtFilter(JwtService jwt, AuthService auth) { this.jwt = jwt; this.auth = auth; }
     @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
         String h=req.getHeader("Authorization");
         if(h!=null&&h.startsWith("Bearer ")){
             JwtService.Claims c=jwt.verify(h.substring(7));
-            if(c!=null) SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(c.userId(),null,List.of(new SimpleGrantedAuthority("ROLE_"+c.role().toUpperCase()))));
+            if(c!=null) auth.authenticate(c).ifPresent(user -> {
+                String role=user.path("role").asText();
+                var authentication=new UsernamePasswordAuthenticationToken(c.userId(),null,List.of(new SimpleGrantedAuthority("ROLE_"+role.toUpperCase(java.util.Locale.ROOT))));
+                authentication.setDetails(c);
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            });
         }
         chain.doFilter(req,res);
     }

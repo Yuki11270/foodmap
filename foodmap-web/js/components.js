@@ -23,9 +23,9 @@
   function bindLocalFoodImages() {
     var s = window.store;
     if (!s) return;
-    (s.restaurants || []).forEach(function (item) { item.image = localFoodImage('restaurant', item.id); });
-    (s.dishes || []).forEach(function (item) { item.image = localFoodImage('dish', item.id); });
-    (s.guides || []).forEach(function (item) { item.coverImage = localFoodImage('guide', item.id); });
+    (s.restaurants || []).forEach(function (item) { if (!item.image) item.image = localFoodImage('restaurant', item.id); });
+    (s.dishes || []).forEach(function (item) { if (!item.image) item.image = localFoodImage('dish', item.id); });
+    (s.guides || []).forEach(function (item) { if (!item.coverImage) item.coverImage = localFoodImage('guide', item.id); });
   }
   window.foodMapLocalImage = localFoodImage;
   bindLocalFoodImages();
@@ -45,10 +45,89 @@
   };
   function categoryIcon(id) { return CATEGORY_ICONS[id] || CATEGORY_ICONS.chuancai; }
 
+  /* 私有媒体通过 Bearer 读取；对象 URL 随图片、会话和组件生命周期释放。 */
+  Vue.component('fm-image', {
+    props: { src: String, alt: { type: String, default: '' } },
+    emits: ['error'],
+    data: function () { return { resolved: '', objectUrl: '', sequence: 0, failed: false }; },
+    watch: { src: function () { this.load(); } },
+    mounted: function () { window.addEventListener('foodmap:user-changed', this.load); this.load(); },
+    beforeUnmount: function () { window.removeEventListener('foodmap:user-changed', this.load); this.sequence++; this.release(); },
+    methods: {
+      release: function () {
+        if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+        this.objectUrl = ''; this.resolved = '';
+      },
+      load: async function () {
+        var sequence = ++this.sequence;
+        this.release(); this.failed = false;
+        if (!this.src) return;
+        if (this.src.indexOf('/api/uploads/') !== 0) { this.resolved = this.src; return; }
+        try {
+          var blob = await window.FoodMapApi.mediaBlob(this.src);
+          if (sequence !== this.sequence) return;
+          this.objectUrl = URL.createObjectURL(blob); this.resolved = this.objectUrl;
+        } catch (e) { if (sequence === this.sequence) this.fail(); }
+      },
+      fail: function () { this.failed = true; this.$emit('error'); }
+    },
+    template: '<img v-if="resolved && !failed" :src="resolved" :alt="alt" loading="lazy" @error="fail"><span v-else class="media-placeholder" role="img" :aria-label="alt || (failed ? \'图片暂不可用\' : \'图片加载中\')">{{ failed ? "图片暂不可用" : "…" }}</span>'
+  });
+
+  Vue.component('fm-image-picker', {
+    props: { modelValue: { type: Array, default: function () { return []; } }, max: { type: Number, default: 9 }, label: { type: String, default: '选择图片' }, disabled: Boolean },
+    emits: ['update:modelValue', 'busy'],
+    data: function () { return { busy: false, error: '', uploaded: [], disposed: false }; },
+    computed: { online: function () { return window.FoodMapApi && window.FoodMapApi.online; } },
+    beforeUnmount: function () { this.disposed = true; this.$emit('busy', false); },
+    methods: {
+      remove: function (index) {
+        var urls = this.modelValue.slice(), removed = urls.splice(index, 1)[0];
+        this.$emit('update:modelValue', urls);
+        if (this.uploaded.indexOf(removed) >= 0) window.FoodMapApi.deleteUpload(removed).catch(function () {});
+      },
+      select: async function (event) {
+        if (this.busy || this.disabled) return;
+        var files = Array.from(event.target.files || []), urls = this.modelValue.slice();
+        event.target.value = ''; this.error = '';
+        if (files.length > this.max - urls.length) { this.error = '最多选择 ' + this.max + ' 张图片，请移除部分图片后重试'; return; }
+        if (files.some(function (file) { return !/^image\/(jpeg|png)$/.test(file.type) || file.size > 5 * 1024 * 1024; })) {
+          this.error = '请选择不超过 5 MiB 的 JPG / PNG 图片'; return;
+        }
+        this.busy = true; this.$emit('busy', true);
+        try {
+          for (var file of files) {
+            var url;
+            if (this.online) {
+              var result = await window.FoodMapApi.upload(file); url = result.url;
+              if (this.disposed) { window.FoodMapApi.deleteUpload(url).catch(function () {}); break; }
+              this.uploaded.push(url);
+            } else {
+              url = await new Promise(function (resolve, reject) {
+                var reader = new FileReader(); reader.onload = function () { resolve(reader.result); };
+                reader.onerror = function () { reject(new Error('图片读取失败，请重试')); }; reader.readAsDataURL(file);
+              });
+              if (this.disposed) break;
+            }
+            urls.push(url); this.$emit('update:modelValue', urls.slice());
+          }
+        } catch (e) { this.error = e.message + '；已成功选择的图片保留，可重新选择失败的文件'; }
+        finally { this.busy = false; this.$emit('busy', false); }
+      }
+    },
+    template: `<div class="image-picker" :aria-busy="busy">
+      <div class="image-picker-grid"><figure v-for="(url, i) in modelValue" :key="url"><fm-image :src="url" :alt="'已选择图片 ' + (i + 1)"></fm-image><button type="button" :disabled="busy || disabled" :aria-label="'移除图片 ' + (i + 1)" @click="remove(i)">×</button></figure></div>
+      <label v-if="modelValue.length < max" class="btn btn-ghost image-picker-button">{{ busy ? '上传中…' : label }}<input type="file" accept="image/jpeg,image/png" :multiple="max > 1" :disabled="busy || disabled" @change="select"></label>
+      <p class="image-picker-hint">JPG / PNG · 每张 ≤ 5 MiB · 最多 {{ max }} 张<span v-if="!online"> · 离线预览，刷新后不保留；启动后端可真实上传</span></p>
+      <p v-if="error" class="err" role="alert">{{ error }}</p>
+    </div>`
+  });
+
   /* ---------- 封面：本地图片优先，渐变 + emoji 作为缺图兜底 ---------- */
   Vue.component('fm-cover', {
     props: { hue: { type: Number, default: 200 }, emoji: { type: String, default: '🍽️' }, image: String, alt: String, badge: String, small: Boolean },
     data: function () { return { imageFailed: false }; },
+    watch: { image: function () { this.imageFailed = false; } },
     computed: {
       bg: function () {
         return 'linear-gradient(135deg, hsl(' + this.hue + ',72%,58%), hsl(' + ((this.hue + 40) % 360) + ',68%,46%))';
@@ -56,7 +135,7 @@
       showImage: function () { return !!this.image && !this.imageFailed; }
     },
     template: '<div class="cover" :class="{small: small}" :style="{background: bg}" role="img" :aria-label="alt || emoji">' +
-      '<img v-if="showImage" :src="image" :alt="alt || emoji" loading="lazy" @error="imageFailed = true">' +
+      '<fm-image v-if="showImage" :src="image" :alt="alt || emoji" @error="imageFailed = true"></fm-image>' +
       '<span v-else class="cover-emoji">{{ emoji }}</span>' +
       '<span v-if="badge" class="cover-badge">{{ badge }}</span></div>'
   });
@@ -173,8 +252,9 @@
     },
     methods: {
       like: function () { window.store.toggleLikeReview(this.rv.id); },
-      submitReply: function () {
-        var res = window.store.replyReview(this.rv.id, this.replyText.trim());
+      submitReply: async function () {
+        if (!this.replyText.trim() || window.store.ui.pending['reply:' + this.rv.id]) return;
+        var res = await window.store.replyReview(this.rv.id, this.replyText.trim());
         if (res.ok) { this.replying = false; this.replyText = ''; }
         else window.store.toast(res.msg);
       }
@@ -193,10 +273,10 @@
       '    <span v-if="rv.partySize" class="pill gray">{{ rv.partySize }} 人同行</span>' +
       '    <span v-if="rv.mealTime" class="pill gray">{{ rv.mealTime }}</span>' +
       '  </div>' +
-      '  <div v-if="rv.images" class="review-imgs">' +
-      '    <img v-if="mediaImage" v-for="i in rv.images" :key="i" class="ph" :src="mediaImage" :alt="dish ? dish.name : (rest ? rest.name : \'点评图片\')" loading="lazy" :style="{objectPosition: ((i * 23) % 80) + \'% center\'}">' +
-      '    <span v-else v-for="i in rv.images" :key="i" class="ph">🍴</span>' +
+      '  <div v-if="rv.imageUrls && rv.imageUrls.length" class="review-imgs">' +
+      '    <fm-image v-for="(url, i) in rv.imageUrls" :key="url" class="ph" :src="url" :alt="\'点评图片 \' + (i + 1)"></fm-image>' +
       '  </div>' +
+      '  <small v-else-if="rv.images" class="image-picker-hint">历史演示点评未保存原始图片</small>' +
       '  <div v-if="rv.reply" class="review-reply"><span class="from">商家回复：</span>{{ rv.reply.content }}</div>' +
       '  <div class="review-ops">' +
       '    <button class="btn btn-ghost btn-sm" :class="{liked: liked}" @click="like">{{ liked ? "已赞" : "👍 有用" }}（{{ rv.likeCount }}）</button>' +
@@ -204,7 +284,7 @@
       '  </div>' +
       '  <div v-if="replying" style="margin-top:10px;display:flex;gap:8px">' +
       '    <input class="input" v-model="replyText" placeholder="以商家身份礼貌回复…" @keyup.enter="submitReply">' +
-      '    <button class="btn btn-primary btn-sm" @click="submitReply">发送</button>' +
+      '    <button class="btn btn-primary btn-sm" :disabled="s.ui.pending[\'reply:\' + rv.id]" @click="submitReply">发送</button>' +
       '  </div>' +
       '</div>'
   });
@@ -252,12 +332,12 @@
   Vue.component('fm-avatar', {
     props: { user: Object },
     computed: {
-      uploadedImage: function () { var a = this.user && this.user.avatar; return typeof a === 'string' && a.indexOf('data:image') === 0 ? a : ''; },
+      uploadedImage: function () { var a = this.user && this.user.avatar; return typeof a === 'string' && (a.indexOf('data:image') === 0 || a.indexOf('/api/uploads/') === 0) ? a : ''; },
       imageSrc: function () { return this.uploadedImage || testAvatarPath(this.user); },
       isImg: function () { return !!this.imageSrc; },
       txt: function () { return this.uploadedImage ? '' : ((this.user && this.user.avatar) || '🙂'); }
     },
-    template: '<span class="fm-avatar"><img v-if="isImg" :src="imageSrc" alt=""><template v-else>{{ txt }}</template></span>'
+    template: '<span class="fm-avatar"><fm-image v-if="isImg" :src="imageSrc" alt="头像"></fm-image><template v-else>{{ txt }}</template></span>'
   });
 
   /* ---------- 弹窗基座（Esc 关闭 + 初始聚焦，键盘可达） ---------- */
@@ -375,12 +455,25 @@
   });
 
   Vue.component('home-discovery', {
+    data: function () { return { query: '' }; },
     computed: {
       s: function () { return window.store; },
       categoryIcon: function () { return categoryIcon; }
     },
+    methods: {
+      search: function () {
+        var query = this.query.trim();
+        if (query) window.location.hash = '#/search?q=' + encodeURIComponent(query);
+      }
+    },
     template: `
       <section class="home-discovery" aria-label="美食搜索与分类">
+        <div class="discovery-heading"><div><h2>今天，想吃点什么？</h2><p>选一种口味，或搜一家心仪的店。</p></div></div>
+        <form class="home-search" role="search" @submit.prevent="search">
+          <span aria-hidden="true">⌕</span>
+          <input v-model="query" aria-label="首页美食搜索" placeholder="搜餐厅、招牌菜或探店攻略">
+          <button class="btn btn-primary" type="submit">搜索</button>
+        </form>
         <div class="home-categories" aria-label="按菜系找餐厅">
           <a v-for="c in s.categories" :key="c.id" :href="'#/restaurants?cat=' + c.id"><span class="category-mark" aria-hidden="true" v-html="categoryIcon(c.id)"></span>{{ c.name }}</a>
         </div>
@@ -399,7 +492,7 @@
           gender: m.gender || 'unknown',
           cityId: p.cityId || (window.store.city && window.store.city.id) || 1
         },
-        err: '', saving: false
+        err: '', saving: false, uploading: false
       };
     },
     computed: {
@@ -407,19 +500,10 @@
       avatarUser: function () { var m = window.store.me() || {}; return { id: m.id, role: m.role, avatar: this.draft.avatar }; }
     },
     methods: {
-      pickAvatar: function () { this.$refs.avatarFile.click(); },
-      onAvatar: function (e) {
-        var self = this, f = e.target.files && e.target.files[0];
-        if (!f) return;
-        if (f.size > 2 * 1024 * 1024) { this.err = '图片不能超过 2MB'; e.target.value = ''; return; }
-        var rd = new FileReader();
-        rd.onload = function () { self.draft.avatar = rd.result; };
-        rd.readAsDataURL(f);
-      },
       save: async function () {
         this.err = '';
         if (!this.draft.nickname.trim()) { this.err = '昵称不能为空'; return; }
-        if (this.saving) return;
+        if (this.saving || this.uploading) return;
         this.saving = true;
         var res = await window.store.updateProfile({
           nickname: this.draft.nickname.trim(),
@@ -429,7 +513,7 @@
         });
         this.saving = false;
         if (!res.ok) { this.err = res.msg || '保存失败，请稍后再试'; return; }
-        window.store.toast('资料已更新');
+        window.store.toast(res.msg || '资料已更新');
         this.$emit('close');
       }
     },
@@ -440,9 +524,8 @@
           <fm-avatar :user="avatarUser" class="ep-ava"></fm-avatar>
           <div class="ep-ava-op">
             <b>头像</b>
-            <p class="ep-tip">支持 JPG / PNG，不超过 2MB，保存后生效</p>
-            <button class="btn btn-ghost btn-sm" type="button" @click="pickAvatar">上传头像</button>
-            <input ref="avatarFile" type="file" accept="image/*" style="display:none" @change="onAvatar">
+            <p class="ep-tip">保存资料后生效</p>
+            <fm-image-picker :model-value="[]" :max="1" label="更换头像" :disabled="saving" @update:model-value="draft.avatar = $event[0] || ''" @busy="uploading = $event"></fm-image-picker>
           </div>
         </div>
         <div class="field"><label for="ep-nick">昵称</label><input id="ep-nick" class="input" v-model="draft.nickname" maxlength="20" placeholder="给自己起个好听的名字"></div>
@@ -453,7 +536,7 @@
           <option v-for="c in s.cities" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select></div>
         <div v-if="err" class="dialog-error" role="alert">{{ err }}</div>
-        <div class="modal-actions"><button class="btn btn-ghost" type="button" @click="$emit('close')">取消</button><button class="btn btn-primary" type="button" :disabled="saving" @click="save">{{ saving ? '保存中…' : '保存资料' }}</button></div>
+        <div class="modal-actions"><button class="btn btn-ghost" type="button" @click="$emit('close')">取消</button><button class="btn btn-primary" type="button" :disabled="saving || uploading" @click="save">{{ saving ? '保存中…' : '保存资料' }}</button></div>
       </fm-modal>`
   });
 
@@ -485,7 +568,7 @@
         var res = await window.store.updateProfile({ profile: JSON.parse(JSON.stringify(this.draft)) });
         this.saving = false;
         if (!res.ok) { this.err = res.msg || '保存失败，请稍后再试'; return; }
-        window.store.toast('偏好已更新，推荐将随之调整');
+        window.store.toast(res.msg || '偏好已更新，推荐将随之调整');
         this.$emit('close');
       }
     },
@@ -519,11 +602,19 @@
       return {
         pwd: { currentPassword: '', newPassword: '', confirmPassword: '' },
         show: { current: false, next: false, confirm: false },
-        pwdErr: '', pwdSaving: false
+        pwdErr: '', pwdSaving: false, revoking: false
       };
     },
     computed: { s: function () { return window.store; } },
     methods: {
+      logoutAll: async function () {
+        if (this.revoking || this.pwdSaving) return;
+        this.pwdErr = ''; this.revoking = true;
+        var result = await window.store.logout(true);
+        this.revoking = false;
+        if (!result.ok) { this.pwdErr = result.msg; return; }
+        this.$emit('close'); window.store.ui.showLogin = true;
+      },
       submitPwd: async function () {
         this.pwdErr = '';
         var f = this.pwd;
@@ -531,7 +622,7 @@
         if (f.newPassword.length < 6) { this.pwdErr = '新密码至少 6 位'; return; }
         if (f.newPassword === f.currentPassword) { this.pwdErr = '新密码不能与当前密码相同'; return; }
         if (f.newPassword !== f.confirmPassword) { this.pwdErr = '两次输入的新密码不一致'; return; }
-        if (this.pwdSaving) return;
+        if (this.pwdSaving || this.revoking) return;
         this.pwdSaving = true;
         var res = await window.store.changePassword(f.currentPassword, f.newPassword);
         this.pwdSaving = false;
@@ -544,13 +635,14 @@
     },
     template: `
       <fm-modal title="修改密码" @close="$emit('close')">
-        <h2>修改密码</h2><p class="modal-sub">定期更换密码可提升账号安全性</p>
+        <h2>账号安全</h2><p class="modal-sub">修改密码后，所有设备会立即退出登录。</p>
         <div class="ep-sec">账号安全 · 修改密码</div>
         <div class="field"><label for="cp-cur">当前密码</label><div class="password-input"><input id="cp-cur" class="input" :type="show.current ? 'text' : 'password'" autocomplete="current-password" v-model="pwd.currentPassword"><button type="button" :aria-label="show.current ? '隐藏当前密码' : '显示当前密码'" @click="show.current=!show.current">{{ show.current ? '隐藏' : '显示' }}</button></div></div>
         <div class="field"><label for="cp-new">新密码</label><div class="password-input"><input id="cp-new" class="input" :type="show.next ? 'text' : 'password'" autocomplete="new-password" v-model="pwd.newPassword"><button type="button" :aria-label="show.next ? '隐藏新密码' : '显示新密码'" @click="show.next=!show.next">{{ show.next ? '隐藏' : '显示' }}</button></div></div>
         <div class="field"><label for="cp-cfm">确认新密码</label><div class="password-input"><input id="cp-cfm" class="input" :type="show.confirm ? 'text' : 'password'" autocomplete="new-password" v-model="pwd.confirmPassword" @keyup.enter="submitPwd"><button type="button" :aria-label="show.confirm ? '隐藏确认密码' : '显示确认密码'" @click="show.confirm=!show.confirm">{{ show.confirm ? '隐藏' : '显示' }}</button></div></div>
         <div v-if="pwdErr" class="dialog-error" role="alert">{{ pwdErr }}</div>
-        <div class="modal-actions"><button class="btn btn-ghost" type="button" @click="$emit('close')">取消</button><button class="btn btn-primary" type="button" :disabled="pwdSaving" @click="submitPwd">{{ pwdSaving ? '修改中…' : '确认修改密码' }}</button></div>
+        <div class="modal-actions"><button class="btn btn-ghost" type="button" @click="$emit('close')">取消</button><button class="btn btn-primary" type="button" :disabled="pwdSaving || revoking" @click="submitPwd">{{ pwdSaving ? '修改中…' : '确认修改密码' }}</button></div>
+        <div class="session-security"><b>结束全部登录会话</b><p>包含当前设备；再次使用时需重新登录。</p><button class="btn btn-ghost" type="button" :disabled="pwdSaving || revoking" @click="logoutAll">{{ revoking ? '正在退出…' : '退出所有设备' }}</button></div>
       </fm-modal>`
   });
 
@@ -717,6 +809,7 @@
         if (i >= 0) arr.splice(i, 1); else arr.push(v);
       },
       doRegister: async function (skipPrefs) {
+        if (this.loggingIn) return;
         this.err = '';
         if (!this.reg.username || this.reg.username.length < 3) { this.err = '用户名至少 3 个字符'; return; }
         if (!this.reg.password || this.reg.password.length < 6) { this.err = '密码至少 6 位'; return; }
@@ -726,8 +819,11 @@
           priceMin: this.reg.priceMin, priceMax: this.reg.priceMax,
           district: this.reg.district, avoids: this.reg.avoids
         };
-        var res = await Promise.resolve(window.store.register(payload));
-        if (!res.ok) this.err = res.msg;
+        this.loggingIn = true;
+        try {
+          var res = await Promise.resolve(window.store.register(payload));
+          if (!res.ok) this.err = res.msg;
+        } finally { this.loggingIn = false; }
       }
     },
     template:
@@ -772,8 +868,8 @@
       '      <div class="tag-picker"><button v-for="a in s.tags.avoid" :key="a" class="tag-opt" :class="{on: reg.avoids.indexOf(a) >= 0}" @click="toggle(reg.avoids, a)">{{ a }}</button></div>' +
       '    </div>' +
       '    <div v-if="err" class="field err" role="alert">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-block" @click="doRegister(false)">注册并生成我的推荐</button>' +
-      '    <button class="btn btn-ghost btn-block" style="margin-top:8px" @click="doRegister(true)">跳过偏好，直接注册</button>' +
+      '    <button class="btn btn-primary btn-block" :disabled="loggingIn" @click="doRegister(false)">注册并生成我的推荐</button>' +
+      '    <button class="btn btn-ghost btn-block" :disabled="loggingIn" style="margin-top:8px" @click="doRegister(true)">跳过偏好，直接注册</button>' +
       '  </div>' +
       '</fm-modal>'
   });
@@ -781,17 +877,21 @@
   /* ---------- 商家入驻申请（FR-B07） ---------- */
   Vue.component('merchant-apply-modal', {
     data: function () {
-      return { form: { name: '', phone: '', category: 'chuancai', license: '' }, err: '', done: false };
+      return { form: { name: '', phone: '', category: 'chuancai', license: '' }, err: '', done: false, submitting: false };
     },
     computed: { s: function () { return window.store; } },
     methods: {
-      submit: function () {
+      submit: async function () {
+        if (this.submitting) return;
         this.err = '';
         if (!this.form.name.trim()) { this.err = '请填写商家名称'; return; }
         if (!/^1\d{10}$/.test(this.form.phone)) { this.err = '请填写 11 位手机号'; return; }
         if (!this.form.license.trim()) { this.err = '请填写营业执照注册号'; return; }
-        var app = window.store.submitMerchantApp(this.form);
-        if (app) this.done = true;
+        this.submitting = true;
+        var app = await window.store.submitMerchantApp(this.form);
+        this.submitting = false;
+        if (app && app.ok !== false) this.done = true;
+        else this.err = app ? app.msg : '请先登录';
       }
     },
     template:
@@ -804,7 +904,7 @@
       '    <div class="field"><label>主营品类 *</label><select class="select" v-model="form.category"><option v-for="c in s.categories" :key="c.id" :value="c.id">{{ c.emoji }} {{ c.name }}</option></select></div>' +
       '    <div class="field"><label>营业执照注册号 *</label><input class="input" v-model="form.license" placeholder="统一社会信用代码"></div>' +
       '    <div v-if="err" class="field err" role="alert">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-block" @click="submit">提交申请</button>' +
+      '    <button class="btn btn-primary btn-block" :disabled="submitting" @click="submit">{{ submitting ? "提交中…" : "提交申请" }}</button>' +
       '  </template>' +
       '  <template v-else>' +
       '    <h2>✅ 申请已提交</h2>' +

@@ -16,6 +16,8 @@ const ROUTES_GUEST = [
   ['#/guides', '探店攻略'],
   ['#/guides/g1', '杭州川菜地图'],
   ['#/search?q=%E5%B7%9D%E8%8F%9C', '搜索'],
+  ['#/search?q=%', '搜索'],
+  ['#/', '今天，想吃点什么？'],
   ['#/publish', '欢迎来到 FoodMap'],       // 游客 → 自动弹出登录弹窗
   ['#/profile', '精选美食攻略'],           // 游客 → 回退首页
   ['#/admin', '没有访问该页面的权限'],
@@ -44,6 +46,7 @@ async function main() {
   const dom = await JSDOM.fromFile(path.join(__dirname, 'index.html'), {
     runScripts: 'dangerously',
     resources: 'usable',
+    beforeParse(win) { win.scrollTo = function () {}; },
     pretendToBeVisual: true
   });
   const win = dom.window;
@@ -84,11 +87,19 @@ async function main() {
   // 未登录受保护接口语义：普通用户访问管理路由被拦
   console.log('== 越权拦截 ==');
   win.store.login('user1', '123456');
+  await check('#/publish', '用餐图片（可选）', 'user1');
+  await check('#/publish?type=guide', '攻略图片（第一张作为封面）', 'user1');
   await check('#/profile', '个人资料', 'user1');
   await check('#/admin', '没有访问该页面的权限', 'user1');
   await check('#/admin/announcements', '没有访问该页面的权限', 'user1');
   await check('#/merchant', '没有访问该页面的权限', 'user1');
   win.store.logout();
+
+  win.location.hash = '#/search?q=a%3Db+c';
+  await tick(win);
+  const parsed = win.__app__.resolve().props.query;
+  if (parsed.q === 'a=b c') pass++;
+  else { fail++; errors.push('查询参数必须保留等号并按标准解析加号'); }
 
   const total = pass + fail;
   console.log(`\n结果：${pass}/${total} 通过`);

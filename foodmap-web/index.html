@@ -3,16 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#c8541e">
+<meta name="description" content="发现城市里的好餐厅，收藏喜欢的味道，分享真实的探店体验。">
 <title>FoodMap · 美食探店与个性化推荐系统</title>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="app">
-  <header-navigation :nav-links="navLinks" :current-full="route.full" :brand-href="brandHref" :avatar-href="avatarHref"></header-navigation>
+<div id="app" v-cloak>
+  <a class="skip-link" href="#main-content" @click.prevent="$refs.mainContent.focus()">跳到主要内容</a>
+  <header-navigation v-if="connection.status === 'ready' || connection.status === 'offline'" :nav-links="navLinks" :current-full="route.full" :brand-href="brandHref" :avatar-href="avatarHref"></header-navigation>
+  <header v-else class="connection-brand"><span class="brand-logo" aria-hidden="true">食</span><strong>FoodMap</strong><span>发现城市好味道</span></header>
+
+  <div v-if="connection.status === 'offline'" class="preview-notice" role="status">离线预览 · 本次操作仅保留在当前页面，刷新后还原</div>
 
   <!-- 主内容 -->
-  <main class="page" :key="route.full">
-    <component :is="route.comp" v-bind="route.props"></component>
+  <main id="main-content" ref="mainContent" class="page" tabindex="-1" :aria-busy="connection.status === 'loading'">
+    <section v-if="connection.status === 'loading'" class="connection-panel" role="status" aria-live="polite">
+      <span class="connection-spinner" aria-hidden="true"></span>
+      <p class="eyebrow">FOODMAP</p><h1>正在准备你的美食地图</h1><p>正在加载餐厅、菜品和最新公告。</p>
+    </section>
+    <section v-else-if="connection.status === 'error'" class="connection-panel" role="alert">
+      <span class="connection-symbol" aria-hidden="true">!</span>
+      <p class="eyebrow">连接暂时中断</p><h1>暂时无法载入美食地图</h1><p>{{ connection.message || '请检查网络连接，稍后重试。' }}</p>
+      <button class="btn btn-primary" @click="retryConnection">重新连接</button>
+    </section>
+    <component v-else :is="route.comp" :key="route.full" v-bind="route.props"></component>
   </main>
 
   <footer class="footer">
@@ -30,6 +45,7 @@
     <div v-if="store.ui.toast" class="toast" role="status">{{ store.ui.toast }}</div>
   </transition>
 </div>
+<noscript><p class="connection-panel">FoodMap 需要启用 JavaScript 才能浏览餐厅和使用个人功能。</p></noscript>
 
 <script src="vendor/vue.global.prod.js"></script>
 <script src="js/data.js"></script>

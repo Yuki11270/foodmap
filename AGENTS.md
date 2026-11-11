@@ -9,7 +9,8 @@
 - `cd foodmap-server; mvn spring-boot:run` starts the API and serves the web app at `http://localhost:8080`.
 - `mvn test` runs the Spring Boot/JUnit 5 suite.
 - `mvn --% -Dsurefire.useFile=false test` is the PowerShell fallback when Windows locks Surefire report files.
-- From `foodmap-web/`, run `node smoke-test.js` and `node smoke-interactions.js`. These require an externally installed `jsdom` exposed through `NODE_PATH`; this repository has no npm build.
+- From `foodmap-web/`, run `npm ci --ignore-scripts` and `npm test` (Node 24.15+). The lockfile fixes the test-only `jsdom` dependency; browser code still has no npm build.
+- From the repository root, `powershell -File scripts/verify.ps1` runs all frontend checks and `mvn clean verify`. Tests use isolated in-memory H2, never the runtime database.
 - Open `foodmap-web/index.html` directly for a mock-data-only preview.
 
 ## Coding Style & Naming Conventions
@@ -18,7 +19,7 @@ Match nearby code. Use PascalCase for Java types and camelCase for methods, fiel
 
 ## Testing Guidelines
 
-Name Java test classes `*Test.java` and use descriptive camelCase test names. Add behavioral coverage for changes to APIs, RBAC, persistence, recommendations, or state migration. Update both frontend smoke scripts when routes or interactions change. There is no configured coverage threshold; PRs should report the exact commands and results used.
+Name Java test classes `*Test.java` and use descriptive camelCase test names. Add behavioral coverage for changes to APIs, RBAC, persistence, recommendations, or state migration. Update the route and interaction smoke scripts when routes or interactions change, and `smoke-api.js` when online flows change. There is no configured coverage threshold; PRs should report the exact commands and results used.
 
 ## Commit & Pull Request Guidelines
 
