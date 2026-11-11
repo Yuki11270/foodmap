@@ -10,7 +10,7 @@ import java.util.*;
 
 @Service
 public class RecommendationService {
-    private static final String MODEL = "hybrid-user-item-cf-v2";
+    private static final String MODEL = "content-behavior-v1";
     private final StateStore store;
     public RecommendationService(StateStore store) { this.store = store; }
 

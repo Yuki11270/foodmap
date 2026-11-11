@@ -32,7 +32,7 @@ public class JwtService {
             String[] p = token.split("\\.");
             if (p.length != 3 || !constant(enc(sign(p[0] + "." + p[1])), p[2])) return null;
             Map<String,Object> body = mapper.readValue(Base64.getUrlDecoder().decode(p[1]), Map.class);
-            if (((Number) body.get("exp")).longValue() < Instant.now().getEpochSecond()) return null;
+            if (((Number) body.get("exp")).longValue() <= Instant.now().getEpochSecond()) return null;
             return new Claims(String.valueOf(body.get("sub")), String.valueOf(body.get("role")));
         } catch (Exception e) { return null; }
     }

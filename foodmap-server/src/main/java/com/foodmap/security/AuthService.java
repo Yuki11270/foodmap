@@ -25,14 +25,11 @@ public class AuthService {
             String id=user.path("id").asText();
             List<String> hashes=jdbc.query("select password_hash from user_credentials where user_id=?",(r,n)->r.getString(1),id);
             if(hashes.isEmpty()) jdbc.update("insert into user_credentials(user_id,password_hash) values(?,?)",id,passwords.encode("123456"));
-            else if(isSeedAccount(id) && !hashes.get(0).startsWith("$2a$06$"))
-                jdbc.update("update user_credentials set password_hash=? where user_id=?",passwords.encode("123456"),id);
         }
     }
-    private boolean isSeedAccount(String id){return id.equals("admin")||id.equals("m1")||id.equals("m2")||id.matches("u(1|4|7|10)");}
     public Map<String,Object> login(String username,String password){
         ObjectNode u=store.findUserByUsername(username);
-        if("disabled".equals(u.path("status").asText())) throw new BusinessException(403,"账号已被禁用，请联系平台");
+        requireActive(u);
         List<String> hashes=jdbc.query("select password_hash from user_credentials where user_id=?",(r,n)->r.getString(1),u.path("id").asText());
         if(hashes.isEmpty()||!passwords.matches(password,hashes.get(0))) throw new BusinessException(401,"用户名或密码错误");
         return tokens(u);
@@ -57,7 +54,10 @@ public class AuthService {
     }
     public Map<String,Object> refresh(String token){
         String hash=sha(token);List<String> ids=jdbc.query("select user_id from user_credentials where refresh_token_hash=? and refresh_expires_at>current_timestamp",(r,n)->r.getString(1),hash);
-        if(ids.isEmpty()) throw new BusinessException(401,"刷新令牌无效或已过期"); return tokens(store.find("USERS",ids.get(0)));
+        if(ids.isEmpty()) throw new BusinessException(401,"刷新令牌无效或已过期");
+        ObjectNode user=store.findOptional("USERS",ids.get(0)).orElseThrow(()->new BusinessException(401,"账号不存在"));
+        requireActive(user);
+        return tokens(user);
     }
     public void changePassword(String userId,String currentPassword,String newPassword){
         if(newPassword==null||newPassword.length()<6) throw new BusinessException(400,"新密码至少 6 位");
@@ -67,10 +67,12 @@ public class AuthService {
         jdbc.update("update user_credentials set password_hash=?,refresh_token_hash=null,refresh_expires_at=null where user_id=?",passwords.encode(newPassword),userId);
     }
     private Map<String,Object> tokens(ObjectNode user){
+        requireActive(user);
         byte[] tokenBytes=new byte[32];SECURE_RANDOM.nextBytes(tokenBytes);String raw=HexFormat.of().formatHex(tokenBytes);String id=user.path("id").asText();
         jdbc.update("update user_credentials set refresh_token_hash=?,refresh_expires_at=? where user_id=?",sha(raw),Timestamp.from(Instant.now().plusSeconds(30L*86400)),id);
         return Map.of("accessToken",jwt.issue(id,user.path("role").asText()),"refreshToken",raw,"expiresIn",7200,"user",user.deepCopy());
     }
+    private void requireActive(ObjectNode user){if(!"active".equals(user.path("status").asText()))throw new BusinessException(403,"账号已被禁用，请联系平台");}
     private String required(ObjectNode b,String k){String v=b.path(k).asText("").trim();if(v.isEmpty())throw new BusinessException(400,k+"不能为空");return v;}
     private String sha(String s){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes()));}catch(Exception e){throw new IllegalStateException(e);}}
 }

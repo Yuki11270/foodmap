@@ -95,13 +95,14 @@
       rests: function () { return myRestaurants(); },
       dishCount: function () {
         var ids = this.rests.map(function (r) { return r.id; });
-        return window.store.dishes.filter(function (d) { return ids.indexOf(d.restaurantId) >= 0; }).length;
+        return window.store.dishes.filter(function (d) { return ids.indexOf(d.restaurantId) >= 0 && d.status === 'on'; }).length;
       },
       publicReviewCount: function () {
         var ids = this.rests.map(function (r) { return r.id; });
         return window.store.reviews.filter(function (rv) { return ids.indexOf(rv.restaurantId) >= 0 && rv.auditStatus === 'approved'; }).length;
       },
       checkinCount: function () {
+        if (window.FoodMapApi && window.FoodMapApi.online) return window.store.merchantStats.checkinCount || 0;
         var ids = this.rests.map(function (r) { return r.id; });
         return Object.keys(window.store.userState || {}).reduce(function (sum, uid) {
           return sum + ((window.store.userState[uid].checkins || []).filter(function (id) { return ids.indexOf(id) >= 0; }).length);
@@ -129,7 +130,7 @@
   /* ==================== 商家：餐厅维护 ==================== */
   Pages.MerchantRestaurant = {
     data: function () {
-      return { editing: null, form: {}, err: '' };
+      return { editing: null, form: {}, err: '', saving: false };
     },
     computed: {
       s: function () { return window.store; },
@@ -143,11 +144,21 @@
         this.err = '';
       },
       save: function () {
+        if (this.saving) return;
         this.err = '';
         if (!this.form.name.trim()) { this.err = '请填写餐厅名称'; return; }
         var m = merchantOf();
         var selectedDistrict = districtForForm(this.form);
         this.form.district = selectedDistrict.id;
+        if (window.FoodMapApi && window.FoodMapApi.online) {
+          var self = this, isNew = this.editing === 'new';
+          var payload = Object.assign({}, this.form, { name: this.form.name.trim(), avgPrice: +this.form.avgPrice, lng: selectedDistrict.lng, lat: selectedDistrict.lat });
+          this.saving = true;
+          return window.store.write('merchant:restaurant:' + this.editing, '/merchant/restaurants' + (isNew ? '' : '/' + this.editing), isNew ? 'POST' : 'PUT', payload, '餐厅资料已提交，审核通过后展示').then(function (result) {
+            self.saving = false;
+            if (result.ok) self.editing = null; else self.err = result.msg;
+          });
+        }
         if (this.editing === 'new') {
           var id = 'r' + (++window.DB._seq.restaurant);
           var created = {
@@ -162,25 +173,20 @@
         } else {
           var r = window.store.restaurantById(this.editing);
           if (!r || r.merchantId !== m.merchantId) { this.err = '不能修改其他商家的餐厅'; return; }
-          // 关键字段修改 → 重新进入审核（FR-B01）
-          var keyChanged = r.name !== this.form.name.trim() || r.category !== this.form.category || r.avgPrice !== +this.form.avgPrice || r.district !== selectedDistrict.id || r.address !== this.form.address;
           r.name = this.form.name.trim(); r.category = this.form.category; r.avgPrice = +this.form.avgPrice || r.avgPrice;
           r.district = selectedDistrict.id; r.lng = selectedDistrict.lng; r.lat = selectedDistrict.lat;
           r.phone = this.form.phone; r.hours = this.form.hours; r.address = this.form.address; r.tags = this.form.tags.slice();
-          if (keyChanged && r.status === 'open') {
-            r.status = 'pending';
-            window.store.toast('关键信息已修改，需平台重新审核后展示');
-          } else {
-            window.store.toast('已保存');
-          }
+          r.status = 'pending';
+          window.store.toast('餐厅资料已提交，审核通过后展示');
           if (window.FoodMapApi) window.FoodMapApi.send('/merchant/restaurants/' + r.id, 'PUT', r);
         }
         this.editing = null;
       },
       toggleStatus: function (r) {
-        r.status = r.status === 'open' ? 'closed' : 'open';
+        if (window.FoodMapApi && window.FoodMapApi.online) return window.store.write('merchant:restaurant:' + r.id, '/merchant/restaurants/' + r.id, r.status === 'open' ? 'DELETE' : 'PUT', r.status === 'open' ? null : {}, r.status === 'open' ? '已设置为停业' : '恢复申请已提交，审核通过后展示');
+        r.status = r.status === 'open' ? 'closed' : 'pending';
         if (window.FoodMapApi) window.FoodMapApi.send('/merchant/restaurants/' + r.id, 'PUT', r);
-        window.store.toast(r.status === 'open' ? '已恢复营业' : '已设置为停业');
+        window.store.toast(r.status === 'pending' ? '恢复申请已提交，审核通过后展示' : '已设置为停业');
       },
       toggleTag: function (t) {
         var i = this.form.tags.indexOf(t);
@@ -189,13 +195,13 @@
     },
     template:
       '<admin-shell>' +
-      '  <div class="page-head" style="display:flex;align-items:center"><div><h1>餐厅维护</h1><p class="desc">关键信息（名称/品类/人均）修改后需重新审核</p></div>' +
+      '  <div class="page-head" style="display:flex;align-items:center"><div><h1>餐厅维护</h1><p class="desc">资料修改和恢复营业申请需平台审核后展示</p></div>' +
       '    <button class="btn btn-primary btn-sm" style="margin-left:auto" @click="startEdit(null)">＋ 新增餐厅</button></div>' +
       '  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>名称</th><th>品类</th><th>人均</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
       '    <tr v-for="r in rests" :key="r.id"><td>{{ r.name }}</td><td>{{ s.categoryName(r.category) }}</td><td>¥{{ r.avgPrice }}</td>' +
       '    <td><span class="pill" :class="r.status === \'open\' ? \'green\' : r.status === \'pending\' ? \'blue\' : \'gray\'">{{ {open:\'营业中\',pending:\'审核中\',closed:\'已停业\',rejected:\'未通过\'}[r.status] }}</span></td>' +
       '    <td><button class="btn btn-ghost btn-sm" @click="startEdit(r)">编辑</button> ' +
-      '    <button v-if="r.status === \'open\' || r.status === \'closed\'" class="btn btn-ghost btn-sm" @click="toggleStatus(r)">{{ r.status === \'open\' ? \'停业\' : \'恢复\' }}</button></td></tr>' +
+      '    <button v-if="r.status === \'open\' || r.status === \'closed\'" class="btn btn-ghost btn-sm" @click="toggleStatus(r)">{{ r.status === \'open\' ? \'停业\' : \'申请恢复\' }}</button></td></tr>' +
       '  </tbody></table></div>' +
       '  <fm-modal v-if="editing" :wide="true" :title="editing === \'new\' ? \'新增餐厅\' : \'编辑餐厅\'" @close="editing = null">' +
       '    <h2 style="margin-bottom:16px">{{ editing === \'new\' ? \'新增餐厅\' : \'编辑餐厅\' }}</h2>' +
@@ -209,7 +215,7 @@
       '    <div class="field"><label>特色标签</label><div class="tag-picker">' +
       '      <button v-for="t in s.tags.taste.concat(s.tags.scene)" :key="t" class="tag-opt" :class="{on: form.tags.indexOf(t) >= 0}" @click="toggleTag(t)">{{ t }}</button></div></div>' +
       '    <div v-if="err" class="field err">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-sm" @click="save">保存</button> ' +
+      '    <button class="btn btn-primary btn-sm" :disabled="saving" @click="save">{{ saving ? "保存中…" : "保存" }}</button> ' +
       '    <button class="btn btn-ghost btn-sm" @click="editing = null">取消</button>' +
       '  </fm-modal>' +
       '</admin-shell>'
@@ -217,7 +223,7 @@
 
   /* ==================== 商家：菜品维护 ==================== */
   Pages.MerchantDishes = {
-    data: function () { return { editing: null, form: {}, err: '' }; },
+    data: function () { return { editing: null, form: {}, err: '', saving: false }; },
     computed: {
       s: function () { return window.store; },
       rests: function () { return myRestaurants(); },
@@ -234,11 +240,20 @@
         this.err = '';
       },
       save: function () {
+        if (this.saving) return;
         this.err = '';
         if (!this.form.name.trim()) { this.err = '请填写菜品名称'; return; }
         var self = this;
         var own = this.rests.some(function (r) { return r.id === self.form.restaurantId; });
         if (!own) { this.err = '不能在其他商家的餐厅下操作菜品'; return; }
+        if (window.FoodMapApi && window.FoodMapApi.online) {
+          var isNew = this.editing === 'new';
+          this.saving = true;
+          return window.store.write('merchant:dish:' + this.editing, '/merchant/dishes' + (isNew ? '' : '/' + this.editing), isNew ? 'POST' : 'PUT', Object.assign({}, this.form, { name: this.form.name.trim(), price: +this.form.price }), '菜品资料已提交，审核通过后上架').then(function (result) {
+            self.saving = false;
+            if (result.ok) self.editing = null; else self.err = result.msg;
+          });
+        }
         if (this.editing === 'new') {
           var id = 'd' + (++window.DB._seq.dish);
           var created = {
@@ -253,15 +268,17 @@
           var d = window.store.dishById(this.editing);
           if (!d || !this.rests.some(function (r) { return r.id === d.restaurantId; })) { this.err = '不能修改其他商家的菜品'; return; }
           d.name = this.form.name.trim(); d.price = +this.form.price || d.price; d.desc = this.form.desc; d.tags = this.form.tags.slice();
+          d.status = 'pending';
           if (window.FoodMapApi) window.FoodMapApi.send('/merchant/dishes/' + d.id, 'PUT', d);
-          window.store.toast('已保存');
+          window.store.toast('菜品资料已提交，审核通过后上架');
         }
         this.editing = null;
       },
       toggle: function (d) {
-        d.status = d.status === 'on' ? 'off' : 'on';
+        if (window.FoodMapApi && window.FoodMapApi.online) return window.store.write('merchant:dish:' + d.id, '/merchant/dishes/' + d.id, d.status === 'on' ? 'DELETE' : 'PUT', d.status === 'on' ? null : {}, d.status === 'on' ? '已下架' : '上架申请已提交，审核通过后展示');
+        d.status = d.status === 'on' ? 'off' : 'pending';
         if (window.FoodMapApi) window.FoodMapApi.send('/merchant/dishes/' + d.id, 'PUT', d);
-        window.store.toast(d.status === 'on' ? '已上架' : '已下架');
+        window.store.toast(d.status === 'pending' ? '上架申请已提交，审核通过后展示' : '已下架');
       },
       toggleTag: function (t) {
         var i = this.form.tags.indexOf(t);
@@ -270,7 +287,7 @@
     },
     template:
       '<admin-shell>' +
-      '  <div class="page-head" style="display:flex;align-items:center"><div><h1>菜品维护</h1><p class="desc">新菜品需审核后上架；上下架即时生效</p></div>' +
+      '  <div class="page-head" style="display:flex;align-items:center"><div><h1>菜品维护</h1><p class="desc">新增、编辑和重新上架需审核；下架即时生效</p></div>' +
       '    <button class="btn btn-primary btn-sm" style="margin-left:auto" @click="startEdit(null)" :disabled="!rests.length">＋ 新增菜品</button></div>' +
       '  <fm-empty v-if="!rests.length" text="请先创建餐厅"></fm-empty>' +
       '  <div v-else class="tbl-wrap"><table class="tbl"><thead><tr><th>菜品</th><th>所属餐厅</th><th>价格</th><th>评分</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
@@ -278,7 +295,7 @@
       '    <td>¥{{ d.price }}</td><td>{{ d.rating || \'暂无\' }}</td>' +
       '    <td><span class="pill" :class="d.status === \'on\' ? \'green\' : d.status === \'pending\' ? \'blue\' : \'gray\'">{{ {on:\'在售\',off:\'已下架\',pending:\'审核中\',rejected:\'未通过\'}[d.status] }}</span></td>' +
       '    <td><button class="btn btn-ghost btn-sm" @click="startEdit(d)">编辑</button> ' +
-      '    <button v-if="d.status === \'on\' || d.status === \'off\'" class="btn btn-ghost btn-sm" @click="toggle(d)">{{ d.status === \'on\' ? \'下架\' : \'上架\' }}</button></td></tr>' +
+      '    <button v-if="d.status === \'on\' || d.status === \'off\'" class="btn btn-ghost btn-sm" @click="toggle(d)">{{ d.status === \'on\' ? \'下架\' : \'申请上架\' }}</button></td></tr>' +
       '  </tbody></table></div>' +
       '  <fm-modal v-if="editing" :wide="true" :title="editing === \'new\' ? \'新增菜品\' : \'编辑菜品\'" @close="editing = null">' +
       '    <h2 style="margin-bottom:16px">{{ editing === \'new\' ? \'新增菜品\' : \'编辑菜品\' }}</h2>' +
@@ -289,7 +306,7 @@
       '    <div class="field"><label>口味标签</label><div class="tag-picker">' +
       '      <button v-for="t in s.tags.taste" :key="t" class="tag-opt" :class="{on: form.tags.indexOf(t) >= 0}" @click="toggleTag(t)">{{ t }}</button></div></div>' +
       '    <div v-if="err" class="field err">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-sm" @click="save">保存</button> ' +
+      '    <button class="btn btn-primary btn-sm" :disabled="saving" @click="save">{{ saving ? "保存中…" : "保存" }}</button> ' +
       '    <button class="btn btn-ghost btn-sm" @click="editing = null">取消</button>' +
       '  </fm-modal>' +
       '</admin-shell>'
@@ -379,7 +396,7 @@
 
   /* ==================== 管理员：公告管理 ==================== */
   Pages.AdminAnnouncements = {
-    data: function () { return { filter: 'all', editing: null, form: {}, err: '' }; },
+    data: function () { return { filter: 'all', editing: null, form: {}, err: '', saving: false }; },
     computed: {
       s: function () { return window.store; },
       list: function () {
@@ -406,6 +423,7 @@
       },
       formatDate: function (value) { return value ? new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '未发布'; },
       save: function (publish) {
+        if (this.saving) return;
         this.err = '';
         if (!this.form.title.trim() || !this.form.summary.trim() || !this.form.content.trim()) { this.err = '请完整填写标题、摘要和正文'; return; }
         if (this.form.link && this.form.link.indexOf('#/') !== 0) { this.err = '跳转目标需使用站内地址，例如 #/restaurants/r1'; return; }
@@ -416,6 +434,14 @@
           publishAt: publish ? now : null, expireAt: this.form.expireAt ? new Date(this.form.expireAt).getTime() : null, updatedAt: now
         };
         var self = this;
+        if (window.FoodMapApi && window.FoodMapApi.online) {
+          var isNew = this.editing === 'new';
+          this.saving = true;
+          return window.store.write('announcement:' + this.editing, '/admin/announcements' + (isNew ? '' : '/' + this.editing), isNew ? 'POST' : 'PUT', payload, publish ? '公告已发布' : '草稿已保存').then(function (result) {
+            self.saving = false;
+            if (result.ok) self.editing = null; else self.err = result.msg;
+          });
+        }
         if (this.editing === 'new') {
           var created = Object.assign({ id: 'a' + (++window.DB._seq.announcement), createdAt: now }, payload);
           window.store.announcements.unshift(created);
@@ -429,12 +455,14 @@
         this.editing = null;
       },
       setStatus: function (a, status) {
+        if (window.FoodMapApi && window.FoodMapApi.online) return window.store.write('announcement:' + a.id, '/admin/announcements/' + a.id + '/status', 'PUT', { status: status }, status === 'published' ? '公告已发布' : '公告已下架');
         a.status = status; a.updatedAt = Date.now();
         if (status === 'published') a.publishAt = Date.now();
         if (window.FoodMapApi) window.FoodMapApi.send('/admin/announcements/' + a.id + '/status', 'PUT', { status: status });
         window.store.toast(status === 'published' ? '公告已发布' : '公告已下架');
       },
       archive: function (a) {
+        if (window.FoodMapApi && window.FoodMapApi.online) return window.store.write('announcement:' + a.id, '/admin/announcements/' + a.id, 'DELETE', null, '公告已归档');
         a.status = 'archived'; a.updatedAt = Date.now();
         if (window.FoodMapApi) window.FoodMapApi.send('/admin/announcements/' + a.id, 'DELETE');
         window.store.toast('公告已归档');
@@ -457,7 +485,7 @@
       '    <div class="field"><label>正文 *</label><textarea class="textarea" v-model="form.content" maxlength="1000" placeholder="填写公告详细内容"></textarea></div>' +
       '    <div class="field"><label>站内跳转</label><input class="input" v-model="form.link" placeholder="#/restaurants/r1"></div>' +
       '    <div class="form-grid"><div class="field"><label>到期时间</label><input class="input" type="datetime-local" v-model="form.expireAt"></div><label class="check-field"><input type="checkbox" v-model="form.pinned"> 在公告中心置顶</label></div>' +
-      '    <div v-if="err" class="field err">{{ err }}</div><div class="modal-actions"><button class="btn btn-primary btn-sm" @click="save(true)">立即发布</button><button class="btn btn-ghost btn-sm" @click="save(false)">保存草稿</button><button class="btn btn-ghost btn-sm" @click="editing = null">取消</button></div>' +
+      '    <div v-if="err" class="field err">{{ err }}</div><div class="modal-actions"><button class="btn btn-primary btn-sm" :disabled="saving" @click="save(true)">立即发布</button><button class="btn btn-ghost btn-sm" :disabled="saving" @click="save(false)">保存草稿</button><button class="btn btn-ghost btn-sm" @click="editing = null">取消</button></div>' +
       '  </fm-modal>' +
       '</admin-shell>'
   };
@@ -558,6 +586,7 @@
     methods: {
       toggleStatus: function (u) {
         if (u.role === 'admin') { window.store.toast('不能禁用管理员'); return; }
+        if (window.FoodMapApi && window.FoodMapApi.online) return window.store.write('user:' + u.id, '/admin/users/' + u.id + '/status', 'PUT', { status: u.status === 'active' ? 'disabled' : 'active' }, u.status === 'active' ? '已禁用该账号' : '已恢复该账号');
         u.status = u.status === 'active' ? 'disabled' : 'active';
         if (window.FoodMapApi) window.FoodMapApi.send('/admin/users/' + u.id + '/status', 'PUT', { status: u.status });
         window.store.toast(u.status === 'disabled' ? '已禁用该账号' : '已恢复该账号');
@@ -591,12 +620,17 @@
         var t = this.newTag.trim();
         if (!t) return;
         if (window.store.tags[this.newTagType].indexOf(t) >= 0) { window.store.toast('标签已存在'); return; }
+        if (window.FoodMapApi && window.FoodMapApi.online) {
+          var self = this;
+          return window.store.write('tags', '/admin/tags', 'POST', { type: this.newTagType, value: t }, '已添加标签').then(function (result) { if (result.ok) self.newTag = ''; });
+        }
         window.store.tags[this.newTagType].push(t);
         if (window.FoodMapApi) window.FoodMapApi.send('/admin/tags', 'POST', { type: this.newTagType, value: t });
         this.newTag = '';
         window.store.toast('已添加标签');
       },
       removeTag: function (type, t) {
+        if (window.FoodMapApi && window.FoodMapApi.online) return window.store.write('tags', '/admin/tags', 'DELETE', { type: type, value: t }, '已删除标签');
         var arr = window.store.tags[type];
         var i = arr.indexOf(t);
         if (i >= 0) arr.splice(i, 1);

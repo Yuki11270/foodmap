@@ -1,0 +1,15 @@
+{
+  "name": "foodmap-web-checks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reproducible checks for the no-build FoodMap frontend",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "test": "node smoke-test.js && node smoke-interactions.js && node smoke-api.js"
+  },
+  "devDependencies": {
+    "jsdom": "30.1.3"
+  }
+}

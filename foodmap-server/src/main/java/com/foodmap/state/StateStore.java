@@ -10,7 +10,6 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
 import java.sql.ResultSet;
@@ -29,54 +28,72 @@ public class StateStore {
     @PostConstruct
     public synchronized void init() throws Exception {
         List<String> rows = jdbc.query("select state from app_state where id=1", (ResultSet rs, int n) -> rs.getString(1));
-        if (rows.isEmpty()) {
-            try (InputStream in = new ClassPathResource("seed.json").getInputStream()) {
-                state = (ObjectNode) mapper.readTree(in);
-            }
-            persistInsert();
-        } else state = (ObjectNode) mapper.readTree(rows.get(0));
-        migrateDemoUsernames();
-        migrateDemoLabels();
-        migrateRestaurantLocations();
-        migrateFoodCatalog();
-        migrateAnnouncements();
-        removeRetiredState();
-        hashSeedPasswords();
+        ObjectNode previous = state;
+        try {
+            if (rows.isEmpty()) {
+                try (InputStream in = new ClassPathResource("seed.json").getInputStream()) {
+                    state = (ObjectNode) mapper.readTree(in);
+                }
+            } else state = (ObjectNode) mapper.readTree(rows.get(0));
+            migrateDemoUsernames();
+            migrateDemoLabels();
+            migrateFoodCatalog();
+            migrateRestaurantLocations();
+            migrateAnnouncements();
+            removeRetiredState();
+            removeSeedPasswords();
+            if (rows.isEmpty()) persistInsert(state);
+            else persist(state);
+        } catch (Exception e) {
+            state = previous;
+            throw e;
+        }
     }
 
     private void migrateDemoUsernames() {
         Map<String, String> names = Map.of("u1", "user1", "u4", "user2", "u7", "user3", "u10", "user4");
-        for (JsonNode user : array("USERS")) {
+        for (JsonNode user : mutableArray("USERS")) {
             String username = names.get(user.path("id").asText());
             if (username != null && user instanceof ObjectNode o) o.put("username", username);
         }
     }
 
     private void migrateDemoLabels() {
-        findOptional("RESTAURANTS", "r14").ifPresent(restaurant -> {
+        findMutable("RESTAURANTS", "r14").ifPresent(restaurant -> {
             if ("待审核的新餐厅".equals(restaurant.path("name").asText())) restaurant.put("name", "江南粤味馆");
         });
     }
 
     private void migrateRestaurantLocations() {
-        for (JsonNode restaurant : array("RESTAURANTS")) {
+        for (JsonNode restaurant : mutableArray("RESTAURANTS")) {
             if (!(restaurant instanceof ObjectNode r)) continue;
-            ObjectNode district = districtFromAddress(r.path("address").asText(""));
+            ObjectNode district = findMutable("DISTRICTS", r.path("district").asText()).orElse(null);
+            if (district == null) {
+                district = districtFromAddress(r.path("address").asText(""));
+                if (district != null) r.put("district", district.path("id").asText());
+            }
             if (district == null) continue;
-            r.put("district", district.path("id").asText());
-            r.put("lng", district.path("lng").asDouble());
-            r.put("lat", district.path("lat").asDouble());
+            if (!validCoordinate(r.path("lng"), 180) && validCoordinate(district.path("lng"), 180)) {
+                r.set("lng", district.get("lng"));
+            }
+            if (!validCoordinate(r.path("lat"), 90) && validCoordinate(district.path("lat"), 90)) {
+                r.set("lat", district.get("lat"));
+            }
         }
+    }
+
+    private boolean validCoordinate(JsonNode value, double limit) {
+        return value.isNumber() && Double.isFinite(value.asDouble()) && Math.abs(value.asDouble()) <= limit;
     }
 
     private ObjectNode districtFromAddress(String address) {
         String compact = address == null ? "" : address.replaceAll("\\s+", "");
         if (compact.isBlank()) return null;
-        for (JsonNode n : array("DISTRICTS")) {
+        for (JsonNode n : mutableArray("DISTRICTS")) {
             ObjectNode district = (ObjectNode) n;
             String name = district.path("name").asText();
             String shortName = name.endsWith("商圈") ? name.substring(0, name.length() - 2) : name;
-            if (compact.contains(name) || compact.contains(shortName)) return district;
+            if ((!name.isBlank() && compact.contains(name)) || (!shortName.isBlank() && compact.contains(shortName))) return district;
         }
         return null;
     }
@@ -93,45 +110,50 @@ public class StateStore {
         Map<String, String> dishImages = imageMap(catalog.with("itemImages").with("dishes"));
         Map<String, String> guideImages = imageMap(catalog.with("itemImages").with("guides"));
 
-        for (JsonNode restaurant : array("RESTAURANTS")) {
+        for (JsonNode restaurant : mutableArray("RESTAURANTS")) {
             if (restaurant instanceof ObjectNode r) applyItemImage(r, restaurantImages, categoryImages);
         }
 
         for (JsonNode entry : catalog.withArray("restaurants")) {
             ObjectNode source = (ObjectNode) entry;
-            ObjectNode restaurant = source.deepCopy();
-            ArrayNode dishes = restaurant.withArray("dishes").deepCopy();
-            restaurant.remove("dishes");
-            restaurant.putNull("merchantId");
-            if (!restaurant.has("createdAt")) {
-                restaurant.put("createdAt", 1785000000000L - restaurant.path("id").asText().hashCode() * 1000L);
+            ObjectNode restaurant = findMutable("RESTAURANTS", source.path("id").asText()).orElse(null);
+            if (restaurant == null) {
+                restaurant = source.deepCopy();
+                restaurant.remove("dishes");
+                if (!restaurant.has("merchantId")) restaurant.putNull("merchantId");
+                if (!restaurant.has("createdAt")) {
+                    restaurant.put("createdAt", 1785000000000L - restaurant.path("id").asText().hashCode() * 1000L);
+                }
+                applyItemImage(restaurant, restaurantImages, categoryImages);
+                mutableArray("RESTAURANTS").add(restaurant);
             }
-            applyItemImage(restaurant, restaurantImages, categoryImages);
-            upsert("RESTAURANTS", restaurant);
 
-            for (JsonNode entryDish : dishes) {
+            for (JsonNode entryDish : source.withArray("dishes")) {
+                if (findMutable("DISHES", entryDish.path("id").asText()).isPresent()) continue;
                 ObjectNode dish = ((ObjectNode) entryDish).deepCopy();
                 dish.put("restaurantId", restaurant.path("id").asText());
-                dish.put("status", "on");
-                dish.put("hue", restaurant.path("hue").asInt());
+                if (!dish.has("status")) dish.put("status", "on");
+                if (!dish.has("hue")) dish.put("hue", restaurant.path("hue").asInt());
                 dish.put("image", dishImages.getOrDefault(dish.path("id").asText(), restaurant.path("image").asText()));
-                upsert("DISHES", dish);
+                mutableArray("DISHES").add(dish);
             }
         }
 
-        for (JsonNode dish : array("DISHES")) {
+        for (JsonNode dish : mutableArray("DISHES")) {
             if (!(dish instanceof ObjectNode d)) continue;
-            findOptional("RESTAURANTS", d.path("restaurantId").asText()).ifPresent(r -> {
-                String image = dishImages.getOrDefault(d.path("id").asText(), categoryImages.get(r.path("category").asText()));
-                if (image != null) d.put("image", image);
+            String image = dishImages.get(d.path("id").asText());
+            if (image != null) d.put("image", image);
+            else findMutable("RESTAURANTS", d.path("restaurantId").asText()).ifPresent(r -> {
+                String categoryImage = categoryImages.get(r.path("category").asText());
+                if (categoryImage != null) d.put("image", categoryImage);
             });
         }
 
-        for (JsonNode guide : array("GUIDES")) {
-            if (!(guide instanceof ObjectNode g) || g.path("restaurantIds").isEmpty()) continue;
+        for (JsonNode guide : mutableArray("GUIDES")) {
+            if (!(guide instanceof ObjectNode g)) continue;
             String guideImage = guideImages.get(g.path("id").asText());
             if (guideImage != null) g.put("coverImage", guideImage);
-            else findOptional("RESTAURANTS", g.path("restaurantIds").get(0).asText())
+            else if (!g.path("restaurantIds").isEmpty()) findMutable("RESTAURANTS", g.path("restaurantIds").get(0).asText())
                     .ifPresent(r -> g.put("coverImage", r.path("image").asText()));
         }
     }
@@ -238,53 +260,70 @@ public class StateStore {
         if (image != null) restaurant.put("image", image);
     }
 
-    private void upsert(String collection, ObjectNode value) {
-        String id = value.path("id").asText();
-        Optional<ObjectNode> current = findOptional(collection, id);
-        if (current.isPresent()) current.get().setAll(value);
-        else array(collection).add(value);
+    private ArrayNode mutableArray(String name) {
+        return state.withArray(name);
     }
 
-    private void hashSeedPasswords() {
+    private Optional<ObjectNode> findMutable(String collection, String id) {
+        for (JsonNode item : mutableArray(collection)) {
+            if (id.equals(item.path("id").asText())) return Optional.of((ObjectNode) item);
+        }
+        return Optional.empty();
+    }
+
+    private void removeSeedPasswords() {
         // Password hashes are held separately from the public snapshot by AuthService.
-        for (JsonNode user : array("USERS")) if (user instanceof ObjectNode o) o.remove("password");
-        persist();
+        for (JsonNode user : mutableArray("USERS")) if (user instanceof ObjectNode o) o.remove("password");
     }
 
     public synchronized ObjectNode snapshot() { return state.deepCopy(); }
-    public synchronized ArrayNode array(String name) { return (ArrayNode) state.withArray(name); }
-    public synchronized ObjectNode userState() { return state.with("USER_STATE"); }
+    public synchronized ArrayNode array(String name) {
+        JsonNode items = state.path(name);
+        return items.isArray() ? ((ArrayNode) items).deepCopy() : mapper.createArrayNode();
+    }
+    public synchronized ObjectNode userState() {
+        JsonNode users = state.path("USER_STATE");
+        return users.isObject() ? ((ObjectNode) users).deepCopy() : mapper.createObjectNode();
+    }
 
     public synchronized ObjectNode find(String collection, String id) {
-        for (JsonNode n : array(collection)) if (id.equals(n.path("id").asText())) return (ObjectNode) n;
-        throw new BusinessException(404, "对象不存在");
+        return findOptional(collection, id).orElseThrow(() -> new BusinessException(404, "对象不存在"));
     }
 
     public synchronized Optional<ObjectNode> findOptional(String collection, String id) {
-        for (JsonNode n : array(collection)) if (id.equals(n.path("id").asText())) return Optional.of((ObjectNode) n);
+        for (JsonNode n : state.path(collection)) {
+            if (id.equals(n.path("id").asText())) return Optional.of(((ObjectNode) n).deepCopy());
+        }
         return Optional.empty();
     }
 
     public synchronized ObjectNode findUserByUsername(String username) {
-        for (JsonNode n : array("USERS")) if (username.equalsIgnoreCase(n.path("username").asText())) return (ObjectNode) n;
+        for (JsonNode n : state.path("USERS")) {
+            if (username.equalsIgnoreCase(n.path("username").asText())) return ((ObjectNode) n).deepCopy();
+        }
         throw new BusinessException(401, "用户名或密码错误");
     }
 
-    @Transactional
     public synchronized <T> T mutate(Function<ObjectNode, T> fn) {
-        T result = fn.apply(state);
-        persist();
+        ObjectNode candidate = state.deepCopy();
+        T result = fn.apply(candidate);
+        // Keep callback results and captured references detached from the committed state.
+        ObjectNode committed = candidate.deepCopy();
+        persist(committed);
+        state = committed;
         return result;
     }
 
-    @Transactional
     public synchronized void mutate(Consumer<ObjectNode> fn) { mutate(s -> { fn.accept(s); return null; }); }
 
-    private void persistInsert() throws Exception {
-        jdbc.update("insert into app_state(id,state,version,updated_at) values(1,?,0,current_timestamp)", mapper.writeValueAsString(state));
+    private void persistInsert(ObjectNode value) throws Exception {
+        jdbc.update("insert into app_state(id,state,version,updated_at) values(1,?,0,current_timestamp)", mapper.writeValueAsString(value));
     }
-    private void persist() {
-        try { jdbc.update("update app_state set state=?,version=version+1,updated_at=current_timestamp where id=1", mapper.writeValueAsString(state)); }
+    private void persist(ObjectNode value) {
+        try {
+            int updated = jdbc.update("update app_state set state=?,version=version+1,updated_at=current_timestamp where id=1", mapper.writeValueAsString(value));
+            if (updated != 1) throw new IllegalStateException("业务状态记录不存在");
+        }
         catch (Exception e) { throw new IllegalStateException("保存业务状态失败", e); }
     }
 

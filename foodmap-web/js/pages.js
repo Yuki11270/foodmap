@@ -7,10 +7,13 @@
 
   /* ==================== 首页 ==================== */
   Pages.Home = {
-    data: function () { return { remoteFeed: null, userChangedHandler: null, recommendationChangedHandler: null, recommendationTimer: null, recommendationSeq: 0 }; },
+    data: function () { return { remoteFeed: null, recommendationFailed: false, userChangedHandler: null, recommendationChangedHandler: null, recommendationTimer: null, recommendationSeq: 0 }; },
     computed: {
       s: function () { return window.store; },
-      feed: function () { return this.remoteFeed || window.Rec.getHomeFeed(); },
+      feed: function () {
+        if (window.FoodMapApi && window.FoodMapApi.online) return this.remoteFeed || { strategy: this.recommendationFailed ? 'fallback' : 'loading', restaurants: window.store.hotRestaurants(6), dishes: window.store.hotDishes(4) };
+        return window.Rec.getHomeFeed();
+      },
       hotRank: function () { return window.store.hotRestaurants(5); },
       valueRank: function () {
         var s = window.store;
@@ -22,7 +25,7 @@
           .sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 5);
       },
       guides: function () { return window.store.hotGuides(3); },
-      /* 推荐网格：三行两列，餐厅/菜品交替，避免单侧空白 */
+      /* 推荐网格：桌面三列，餐厅/菜品交替。 */
       recGrid: function () {
         var strategy = this.feed.strategy;
         var rs = this.feed.restaurants || [], ds = this.feed.dishes || [];
@@ -57,10 +60,11 @@
       loadRecommendations: function () {
         var self = this;
         var seq = ++this.recommendationSeq;
+        this.remoteFeed = null; this.recommendationFailed = false;
         if (window.FoodMapApi && window.FoodMapApi.online) {
           window.FoodMapApi.recommendHome().then(function (feed) {
             if (seq === self.recommendationSeq) self.remoteFeed = feed;
-          }).catch(function () { if (seq === self.recommendationSeq) self.remoteFeed = null; });
+          }).catch(function () { if (seq === self.recommendationSeq) self.recommendationFailed = true; });
         } else {
           this.remoteFeed = null;
         }
@@ -74,7 +78,8 @@
       '  <hero-carousel></hero-carousel>' +
       '  <home-discovery></home-discovery>' +
       '  <div id="home-recommendations" class="home-recommendations-anchor">' +
-      '  <section class="section" v-if="feed.strategy === \'fallback\'">' +
+      '  <section class="section" v-if="feed.strategy === \'loading\'" role="status"><div class="section-title">正在为你加载推荐…</div></section>' +
+      '  <section class="section" v-else-if="feed.strategy === \'fallback\'">' +
       '    <div class="section-title">热门推荐 <span class="sub">推荐服务暂不可用，已为你降级为城市热门榜</span></div>' +
       '    <div class="waterfall"><restaurant-card v-for="r in feed.restaurants" :key="r.id" :r="r"></restaurant-card></div>' +
       '  </section>' +
@@ -280,7 +285,7 @@
     methods: {
       fav: function () { window.store.toggleFavorite('restaurant', this.id); },
       checkin: function () { window.store.checkin(this.id); },
-      dislike: function () { if (window.store.dislike('restaurant', this.id)) window.location.hash = '#/restaurants'; }
+      dislike: async function () { var result = await window.store.dislike('restaurant', this.id); if (result === true || (result && result.ok)) window.location.hash = '#/restaurants'; }
     },
     template:
       '<div v-if="r" class="restaurant-detail-page">' +
@@ -371,7 +376,7 @@
     mounted: function () { if (this.d) window.store.recordView('dish', this.id, this.d.name); },
     methods: {
       fav: function () { window.store.toggleFavorite('dish', this.id); },
-      dislike: function () { if (window.store.dislike('dish', this.id)) window.history.back(); }
+      dislike: async function () { var result = await window.store.dislike('dish', this.id); if (result === true || (result && result.ok)) window.history.back(); }
     },
     template:
       '<div v-if="d">' +
@@ -518,7 +523,7 @@
         tab: (this.query && this.query.type) || 'review',
         rv: { restaurantId: (this.query && this.query.restaurant) || '', dishId: '', rating: 5, content: '', perCapita: '', partySize: '', mealTime: '', images: 0 },
         gd: { title: '', content: '', tags: [], restaurantIds: [], coverEmoji: '📝' },
-        err: ''
+        err: '', submitting: false
       };
     },
     computed: {
@@ -532,24 +537,32 @@
     mounted: function () { window.store.requireLogin(); },
     methods: {
       toggle: function (arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); },
-      submitReview: function () {
+      submitReview: async function () {
+        if (this.submitting) return;
         this.err = '';
         if (!this.rv.restaurantId) { this.err = '请选择餐厅'; return; }
         if (this.contentLen < 10 || this.contentLen > 1000) { this.err = '正文需 10～1000 字（当前 ' + this.contentLen + ' 字）'; return; }
-        window.store.publishReview({
+        this.submitting = true;
+        var result = await window.store.publishReview({
           restaurantId: this.rv.restaurantId, dishId: this.rv.dishId || null, rating: this.rv.rating,
           content: this.rv.content.trim(), perCapita: this.rv.perCapita ? +this.rv.perCapita : null,
           partySize: this.rv.partySize ? +this.rv.partySize : null, mealTime: this.rv.mealTime || null,
           images: +this.rv.images || 0
         });
+        this.submitting = false;
+        if (!result || result.ok === false) { this.err = result ? result.msg : '请先登录'; return; }
         this.rv.content = '';
         window.location.hash = '#/restaurants/' + this.rv.restaurantId;
       },
-      submitGuide: function () {
+      submitGuide: async function () {
+        if (this.submitting) return;
         this.err = '';
         if (this.gd.title.trim().length < 4) { this.err = '标题至少 4 个字'; return; }
         if (this.gd.content.trim().length < 30) { this.err = '正文至少 30 个字'; return; }
-        window.store.publishGuide(this.gd);
+        this.submitting = true;
+        var result = await window.store.publishGuide(this.gd);
+        this.submitting = false;
+        if (!result || result.ok === false) { this.err = result ? result.msg : '请先登录'; return; }
         window.location.hash = '#/guides';
       }
     },
@@ -585,7 +598,7 @@
       '        <select class="select" v-model="rv.mealTime"><option value="">用餐时段</option><option>早餐</option><option>午餐</option><option>下午茶</option><option>晚餐</option><option>夜宵</option></select>' +
       '      </div></div>' +
       '      <div class="field"><label>图片（模拟，最多 9 张）</label><select class="select publish-image-select" v-model="rv.images"><option v-for="i in 10" :key="i-1" :value="i-1">{{ i-1 }} 张</option></select></div>' +
-      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" @click="submitReview">提交点评</button>' +
+      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" :disabled="submitting" @click="submitReview">{{ submitting ? "提交中…" : "提交点评" }}</button>' +
       '    </div>' +
       '    <aside class="publish-note"><span class="publish-note-line">01 / DINING LOG</span><h3>让一顿饭，留下可参考的细节。</h3><p>真实、具体、有自己的判断，这就是一条好点评的分量。</p><div class="publish-note-rule"></div><small>FoodMap editorial desk</small></aside>' +
       '  </div>' +
@@ -597,7 +610,7 @@
       '      <div class="field"><label>标签</label><div class="tag-picker"><button v-for="t in s.tags.scene.concat(s.tags.taste)" :key="t" class="tag-opt" :class="{on: gd.tags.indexOf(t) >= 0}" @click="toggle(gd.tags, t)">{{ t }}</button></div></div>' +
       '      <div class="field"><label>关联餐厅</label><div class="tag-picker"><button v-for="r in openRests" :key="r.id" class="tag-opt" :class="{on: gd.restaurantIds.indexOf(r.id) >= 0}" @click="toggle(gd.restaurantIds, r.id)">{{ r.name }}</button></div></div>' +
       '      <div class="field"><label>封面</label><div class="tag-picker publish-cover-picker"><button v-for="e in [\'📝\',\'🌶️\',\'🍣\',\'🍰\',\'🍲\',\'☕\',\'🍢\',\'🥟\']" :key="e" class="tag-opt" :class="{on: gd.coverEmoji === e}" @click="gd.coverEmoji = e">{{ e }}</button></div></div>' +
-      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" @click="submitGuide">提交攻略</button>' +
+      '      <div v-if="err" class="field err" role="alert">{{ err }}</div><button class="btn btn-primary" :disabled="submitting" @click="submitGuide">{{ submitting ? "提交中…" : "提交攻略" }}</button>' +
       '    </div>' +
       '    <aside class="publish-note"><span class="publish-note-line">02 / CITY GUIDE</span><h3>从一顿饭出发，留下城市的线索。</h3><p>一条清晰的路线，一些亲自验证过的细节，足以让攻略变得有用。</p><div class="publish-note-rule"></div><small>FoodMap editorial desk</small></aside>' +
       '  </div>' +
@@ -659,8 +672,8 @@
         return { approved: 'green', pending: 'blue', rejected: 'red', offline: 'gray' }[st] || 'gray';
       },
       startReviewEdit: function (rv) { this.editingReview = rv; this.reviewDraft = { rating: rv.rating, content: rv.content, perCapita: rv.perCapita, partySize: rv.partySize, mealTime: rv.mealTime, dishId: rv.dishId }; },
-      saveReviewEdit: async function () { if (!this.reviewDraft.content.trim()) { window.store.toast('请填写点评内容'); return; } var res = await window.store.updateReview(this.editingReview.id, this.reviewDraft); if (!res.ok) { window.store.toast(res.msg); return; } this.editingReview = null; window.store.toast('点评已更新，等待重新审核'); },
-      removeReview: async function (rv) { if (!window.confirm('确定删除这条点评吗？删除后无法恢复。')) return; var res = await window.store.deleteReview(rv.id); window.store.toast(res.ok ? '点评已删除' : res.msg); }
+      saveReviewEdit: async function () { if (!this.reviewDraft.content.trim()) { window.store.toast('请填写点评内容'); return; } var res = await window.store.updateReview(this.editingReview.id, this.reviewDraft); if (!res.ok) { window.store.toast(res.msg); return; } this.editingReview = null; window.store.toast(res.msg || '点评已更新，等待重新审核'); },
+      removeReview: async function (rv) { if (!window.confirm('确定删除这条点评吗？删除后无法恢复。')) return; var res = await window.store.deleteReview(rv.id); window.store.toast(res.msg || (res.ok ? '点评已删除' : '删除失败')); }
     },
     template:
       '<div v-if="me" class="profile-layout">' +

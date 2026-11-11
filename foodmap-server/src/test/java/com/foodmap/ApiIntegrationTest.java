@@ -158,13 +158,12 @@ class ApiIntegrationTest {
     }
     @Test void anonymousWritesAreRejected() throws Exception {
         mvc.perform(post("/api/favorites").contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"restaurant\",\"id\":\"r1\"}"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
     @Test void announcementsArePublicButManagedOnlyByAdmins() throws Exception {
         mvc.perform(get("/api/announcements"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data").isArray())
-            .andExpect(jsonPath("$.data[0].status").value("published"));
+            .andExpect(jsonPath("$.data").isArray());
 
         String payload = "{\"type\":\"service\",\"title\":\"测试服务公告\",\"summary\":\"用于验证公告权限\",\"content\":\"这是一条集成测试公告。\",\"link\":\"#/announcements\",\"status\":\"draft\",\"pinned\":false}";
         mvc.perform(post("/api/admin/announcements").header("Authorization", "Bearer " + login("merchant1"))
@@ -185,6 +184,18 @@ class ApiIntegrationTest {
         mvc.perform(put("/api/admin/announcements/" + id + "/status").header("Authorization", "Bearer " + login("admin"))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"published\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("published"));
+
+        JsonNode published = mapper.readTree(mvc.perform(get("/api/announcements"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).path("data");
+        boolean found = false;
+        long now = System.currentTimeMillis();
+        for (JsonNode announcement : published) {
+            assertEquals("published", announcement.path("status").asText());
+            assertTrue(!announcement.hasNonNull("publishAt") || announcement.path("publishAt").asLong() <= now);
+            assertTrue(!announcement.hasNonNull("expireAt") || announcement.path("expireAt").asLong() > now);
+            found |= id.equals(announcement.path("id").asText());
+        }
+        assertTrue(found, "a newly published announcement must be publicly visible regardless of seed dates");
     }
     @Test void demoProfilesGetDishesMatchingTheirOwnPreferences() throws Exception {
         Map<String, Set<String>> expectedCategories = Map.of(
@@ -318,7 +329,7 @@ class ApiIntegrationTest {
 
         String ratingToken=registerRecommendationUser(null), ratingAuth="Bearer "+ratingToken;
         JsonNode ratingBefore=recommendationHome(ratingToken);
-        mvc.perform(post("/api/behaviors").header("Authorization",ratingAuth).contentType(MediaType.APPLICATION_JSON).content("{\"itemType\":\"restaurant\",\"itemId\":\"r13\",\"action\":\"rating\",\"rating\":5}"))
+        mvc.perform(post("/api/behaviors").header("Authorization",ratingAuth).contentType(MediaType.APPLICATION_JSON).content("{\"itemType\":\"restaurant\",\"itemId\":\"r10\",\"action\":\"rating\",\"rating\":5}"))
             .andExpect(status().isOk());
         JsonNode ratingAfter=recommendationHome(ratingToken);
         assertEquals("xiaochi",ratingAfter.path("restaurants").path(0).path("item").path("category").asText());

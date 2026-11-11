@@ -13,6 +13,7 @@ async function main() {
   const dom = await JSDOM.fromFile(path.join(__dirname, 'index.html'), {
     runScripts: 'dangerously',
     resources: 'usable',
+    beforeParse(win) { win.scrollTo = function () {}; },
     pretendToBeVisual: true
   });
   const win = dom.window;
@@ -30,6 +31,19 @@ async function main() {
   }
   function login(u) { const r = store.login(u, '123456'); if (!r.ok) throw new Error('登录失败 ' + u); }
   function logout() { store.logout(); }
+
+  ok('离线预览明确说明数据不持久化', win.document.querySelector('.preview-notice').textContent.includes('刷新后还原'));
+  ok('键盘可跳转至主要内容', !!win.document.querySelector('.skip-link') && win.document.querySelector('main').getAttribute('tabindex') === '-1');
+  win.document.querySelector('.skip-link').click();
+  ok('跳转链接实际聚焦主要内容', win.document.activeElement === win.document.querySelector('main'));
+  const discoverySearch = win.document.querySelector('.home-search input');
+  discoverySearch.value = '水煮鱼';
+  discoverySearch.dispatchEvent(new win.Event('input', { bubbles: true }));
+  discoverySearch.closest('form').dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+  await tick(win);
+  ok('首页搜索直接进入对应结果', win.location.hash === '#/search?q=' + encodeURIComponent('水煮鱼') && win.document.querySelector('main').textContent.includes('水煮鱼'));
+  win.location.hash = '#/';
+  await tick(win);
 
   console.log('== §13.2-1 冷启动：新用户兴趣标签 ==');
   {

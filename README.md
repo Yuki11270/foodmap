@@ -2,7 +2,7 @@
 
 基于 **Spring Boot 3 + Vue 3** 的美食探店平台：支持餐厅、菜品、攻略与公告浏览，提供搜索、收藏、点赞、打卡、点评等互动，以及由用户偏好画像和实时行为信号驱动的个性化推荐；同时包含商家经营后台和管理员后台。
 
-> 当前实现基线与需求规格见 [`food-discovery-recommendation-spec 1.2.md`](./food-discovery-recommendation-spec%201.2.md)（正文版本 v1.3.1）。
+> 当前实现基线与需求规格见 [`food-discovery-recommendation-spec 1.2.md`](./food-discovery-recommendation-spec%201.2.md)（正文版本 v1.4）。
 
 ## 📋 功能特性
 
@@ -13,6 +13,9 @@
 - **商家后台**：经营总览、餐厅维护、菜品维护、点评回复和商家入驻申请
 - **管理后台**：用户与标签管理、内容和入驻审核、公告草稿 / 发布 / 下架 / 归档、操作审计
 - **权限控制**：游客、用户、商家、管理员四级角色（RBAC），后端统一鉴权与资源归属校验
+- **可靠保存**：在线操作等待服务器确认，失败保留表单；资料按字段合并；重启保留商家编辑和上下架状态
+
+HTTP 模式始终使用真实服务：加载失败显示重试入口，不切换为演示数据。初始化数据按身份隔离，游客只获得公开目录和作者公开资料，登录用户只获得自己的互动与申请，商家获得自己的经营数据，管理员获得管理数据。商家新增、编辑和重新上架均进入待审核，停业/下架可立即执行。
 
 公告公开列表只展示已发布、已到发布时间且尚未过期的数据，并按置顶优先、发布时间倒序排列。铃铛圆点表示当前存在有效公告，不记录已读 / 未读状态。公告管理接口仅允许管理员调用。
 
@@ -52,6 +55,7 @@ foodmap/
 
 - JDK 17+
 - Maven 3.9+（仅后端需要，前端免构建）
+- Node.js 24.15+（仅自动化前端测试需要，推荐 Node 24 LTS）
 
 ### 启动
 
@@ -73,7 +77,9 @@ mvn spring-boot:run
 
 种子数据规模（对齐 Spec §12 的推荐演示要求）：106 个账号（100 名分属 4 个口味簇的普通用户 + 冷启动演示号 + 4 个商家 + 管理员，生成用户可用 `food1`～`food96` 登录）、50 家餐厅（10 个菜系 × 5 家、5 个商圈 × 10 家，含停业与待审核样本）、201 道菜品、332 条点评（含待审核与已驳回样本）、18 篇攻略、约 2400 条用户行为。除演示号外，冷启动策略可先用 `newfood` 登录验证。
 
-数据持久化在项目根目录 `foodmap-data/foodmap.mv.db`，删除该目录后重启即可重置为种子数据。H2 控制台：<http://localhost:8080/h2-console>。
+从 `foodmap-server` 启动时，数据持久化在项目根目录 `foodmap-data/foodmap.mv.db`。重置演示数据前先停止服务、备份该目录，再移走原数据目录并重启。H2 控制台：<http://localhost:8080/h2-console>。
+
+种子内的 4 条已发布公告有固定有效期；超过有效期时公告列表为空是正常行为。可用管理员在公告管理页发布当前公告进行演示。素材迁移只补齐缺失实体并同步图片映射，不覆盖已有业务编辑。
 
 ### 运行测试
 
@@ -86,13 +92,23 @@ mvn test
 
 若当前 Windows 工作区因 `target/surefire-reports` 报告文件拒绝写入而错误汇总为 0，可在 PowerShell 中运行 `mvn --% -Dsurefire.useFile=false test`，并以控制台测试汇总为准。
 
-前端路由与交互测试位于 `foodmap-web/`，需要调用方提供 `jsdom` 并通过 `NODE_PATH` 指向对应的 `node_modules`：
+前端测试位于 `foodmap-web/`，`jsdom` 是固定版本的开发依赖，不影响浏览器运行与免构建部署：
 
 ```powershell
 cd foodmap-web
-node smoke-test.js
-node smoke-interactions.js
+npm ci --ignore-scripts
+npm test
 ```
+
+三组检查覆盖离线路由、离线交互和 HTTP 模式（失败保存、会话切换、数据隔离与恢复）。后端另覆盖商家越权、字段合并、禁用令牌、公开内容过滤和写入/重启一致性。所有后端测试使用内存 H2。
+
+在仓库根目录一键验证并生成可运行 JAR：
+
+```powershell
+powershell -File scripts/verify.ps1
+```
+
+JAR 位于 `foodmap-server/target/foodmap-server-1.0.0.jar`；在 `foodmap-server` 目录运行 `java -jar target/foodmap-server-1.0.0.jar`。打包只包含浏览器运行资源，不包含测试脚本、npm 依赖或临时图片文件。GitHub Actions 在推送和 PR 时执行同样的前后端检查并保存 JAR。
 
 ## 🌐 主要接口
 
@@ -102,6 +118,8 @@ node smoke-interactions.js
 - **登录用户**：收藏、点赞、打卡、行为上报、内容发布、推荐反馈（不感兴趣）、个人资料与偏好
 - **商家**：所属餐厅与菜品维护、所属餐厅点评回复
 - **管理员**：公告管理、内容与入驻审核、用户与标签管理、审计查询
+
+`GET /api/public/bootstrap` 保持集合字段形状，按当前认证身份过滤。`__CURRENT_USER_ID` 表示当前用户；`MERCHANT_STATS.checkinCount` 是当前商家所属餐厅的打卡总数，不暴露顾客的个人互动数据。列表、详情、搜索采用相同公开规则。未登录写入返回 `401`，已登录越权返回 `403`。
 
 公告相关接口：
 
@@ -116,3 +134,18 @@ node smoke-interactions.js
 - JWT 密钥可通过环境变量 `FOODMAP_JWT_SECRET` 覆盖，令牌默认有效期 2 小时
 - 前端亦可脱离后端独立预览：直接用浏览器打开 `foodmap-web/index.html`，自动使用内置 Mock 数据
 - 当前页面、接口、数据和已知边界以 spec 为唯一事实来源；功能变更时应同步更新代码测试、README 与 spec
+- 当前在线推荐为画像与行为的启发式排序（`content-behavior-v1`），离线演示包含 CF；尚未完成在线协同过滤和论文指标评估
+- JWT 默认密钥、演示账号和 H2 控制台仍是本地演示配置；密码修改撤销刷新令牌，已有访问令牌到期前仍有效，禁用账号则立即拒绝认证
+
+## 备份与回退
+
+本轮改造前的代码备份为 [`codex/backup-before-rebuild-20261111`](https://github.com/Yuki11270/foodmap/tree/codex/backup-before-rebuild-20261111)，对应提交 `80bc2eae8a07b5143273dc7036677f753eedb49f`。要查看旧版可创建独立检出，保留当前修改：
+
+```powershell
+git fetch origin
+git worktree add ../foodmap-before-rebuild origin/codex/backup-before-rebuild-20261111
+```
+
+GitHub 代码备份不包含本地 H2 运行数据、论文临时文件或凭据。需要恢复业务数据时使用停止服务后保存的 `foodmap-data` 副本；代码回退不会自动回滚数据库内容。本轮没有修改 SQL 表结构。
+
+方案依据：公开身份使用 [Spring Security Authentication](https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html)，业务写入使用 [OWASP 字段白名单建议](https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html)。测试复用 MIT 许可的 [jsdom](https://github.com/jsdom/jsdom)，仅在开发时安装，可独立移除。

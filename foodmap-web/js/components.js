@@ -173,8 +173,9 @@
     },
     methods: {
       like: function () { window.store.toggleLikeReview(this.rv.id); },
-      submitReply: function () {
-        var res = window.store.replyReview(this.rv.id, this.replyText.trim());
+      submitReply: async function () {
+        if (!this.replyText.trim() || window.store.ui.pending['reply:' + this.rv.id]) return;
+        var res = await window.store.replyReview(this.rv.id, this.replyText.trim());
         if (res.ok) { this.replying = false; this.replyText = ''; }
         else window.store.toast(res.msg);
       }
@@ -204,7 +205,7 @@
       '  </div>' +
       '  <div v-if="replying" style="margin-top:10px;display:flex;gap:8px">' +
       '    <input class="input" v-model="replyText" placeholder="以商家身份礼貌回复…" @keyup.enter="submitReply">' +
-      '    <button class="btn btn-primary btn-sm" @click="submitReply">发送</button>' +
+      '    <button class="btn btn-primary btn-sm" :disabled="s.ui.pending[\'reply:\' + rv.id]" @click="submitReply">发送</button>' +
       '  </div>' +
       '</div>'
   });
@@ -375,12 +376,25 @@
   });
 
   Vue.component('home-discovery', {
+    data: function () { return { query: '' }; },
     computed: {
       s: function () { return window.store; },
       categoryIcon: function () { return categoryIcon; }
     },
+    methods: {
+      search: function () {
+        var query = this.query.trim();
+        if (query) window.location.hash = '#/search?q=' + encodeURIComponent(query);
+      }
+    },
     template: `
       <section class="home-discovery" aria-label="美食搜索与分类">
+        <div class="discovery-heading"><div><h2>今天，想吃点什么？</h2><p>选一种口味，或搜一家心仪的店。</p></div></div>
+        <form class="home-search" role="search" @submit.prevent="search">
+          <span aria-hidden="true">⌕</span>
+          <input v-model="query" aria-label="首页美食搜索" placeholder="搜餐厅、招牌菜或探店攻略">
+          <button class="btn btn-primary" type="submit">搜索</button>
+        </form>
         <div class="home-categories" aria-label="按菜系找餐厅">
           <a v-for="c in s.categories" :key="c.id" :href="'#/restaurants?cat=' + c.id"><span class="category-mark" aria-hidden="true" v-html="categoryIcon(c.id)"></span>{{ c.name }}</a>
         </div>
@@ -429,7 +443,7 @@
         });
         this.saving = false;
         if (!res.ok) { this.err = res.msg || '保存失败，请稍后再试'; return; }
-        window.store.toast('资料已更新');
+        window.store.toast(res.msg || '资料已更新');
         this.$emit('close');
       }
     },
@@ -485,7 +499,7 @@
         var res = await window.store.updateProfile({ profile: JSON.parse(JSON.stringify(this.draft)) });
         this.saving = false;
         if (!res.ok) { this.err = res.msg || '保存失败，请稍后再试'; return; }
-        window.store.toast('偏好已更新，推荐将随之调整');
+        window.store.toast(res.msg || '偏好已更新，推荐将随之调整');
         this.$emit('close');
       }
     },
@@ -717,6 +731,7 @@
         if (i >= 0) arr.splice(i, 1); else arr.push(v);
       },
       doRegister: async function (skipPrefs) {
+        if (this.loggingIn) return;
         this.err = '';
         if (!this.reg.username || this.reg.username.length < 3) { this.err = '用户名至少 3 个字符'; return; }
         if (!this.reg.password || this.reg.password.length < 6) { this.err = '密码至少 6 位'; return; }
@@ -726,8 +741,11 @@
           priceMin: this.reg.priceMin, priceMax: this.reg.priceMax,
           district: this.reg.district, avoids: this.reg.avoids
         };
-        var res = await Promise.resolve(window.store.register(payload));
-        if (!res.ok) this.err = res.msg;
+        this.loggingIn = true;
+        try {
+          var res = await Promise.resolve(window.store.register(payload));
+          if (!res.ok) this.err = res.msg;
+        } finally { this.loggingIn = false; }
       }
     },
     template:
@@ -772,8 +790,8 @@
       '      <div class="tag-picker"><button v-for="a in s.tags.avoid" :key="a" class="tag-opt" :class="{on: reg.avoids.indexOf(a) >= 0}" @click="toggle(reg.avoids, a)">{{ a }}</button></div>' +
       '    </div>' +
       '    <div v-if="err" class="field err" role="alert">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-block" @click="doRegister(false)">注册并生成我的推荐</button>' +
-      '    <button class="btn btn-ghost btn-block" style="margin-top:8px" @click="doRegister(true)">跳过偏好，直接注册</button>' +
+      '    <button class="btn btn-primary btn-block" :disabled="loggingIn" @click="doRegister(false)">注册并生成我的推荐</button>' +
+      '    <button class="btn btn-ghost btn-block" :disabled="loggingIn" style="margin-top:8px" @click="doRegister(true)">跳过偏好，直接注册</button>' +
       '  </div>' +
       '</fm-modal>'
   });
@@ -781,17 +799,21 @@
   /* ---------- 商家入驻申请（FR-B07） ---------- */
   Vue.component('merchant-apply-modal', {
     data: function () {
-      return { form: { name: '', phone: '', category: 'chuancai', license: '' }, err: '', done: false };
+      return { form: { name: '', phone: '', category: 'chuancai', license: '' }, err: '', done: false, submitting: false };
     },
     computed: { s: function () { return window.store; } },
     methods: {
-      submit: function () {
+      submit: async function () {
+        if (this.submitting) return;
         this.err = '';
         if (!this.form.name.trim()) { this.err = '请填写商家名称'; return; }
         if (!/^1\d{10}$/.test(this.form.phone)) { this.err = '请填写 11 位手机号'; return; }
         if (!this.form.license.trim()) { this.err = '请填写营业执照注册号'; return; }
-        var app = window.store.submitMerchantApp(this.form);
-        if (app) this.done = true;
+        this.submitting = true;
+        var app = await window.store.submitMerchantApp(this.form);
+        this.submitting = false;
+        if (app && app.ok !== false) this.done = true;
+        else this.err = app ? app.msg : '请先登录';
       }
     },
     template:
@@ -804,7 +826,7 @@
       '    <div class="field"><label>主营品类 *</label><select class="select" v-model="form.category"><option v-for="c in s.categories" :key="c.id" :value="c.id">{{ c.emoji }} {{ c.name }}</option></select></div>' +
       '    <div class="field"><label>营业执照注册号 *</label><input class="input" v-model="form.license" placeholder="统一社会信用代码"></div>' +
       '    <div v-if="err" class="field err" role="alert">{{ err }}</div>' +
-      '    <button class="btn btn-primary btn-block" @click="submit">提交申请</button>' +
+      '    <button class="btn btn-primary btn-block" :disabled="submitting" @click="submit">{{ submitting ? "提交中…" : "提交申请" }}</button>' +
       '  </template>' +
       '  <template v-else>' +
       '    <h2>✅ 申请已提交</h2>' +
